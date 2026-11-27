@@ -129,6 +129,29 @@ constexpr Entry kEntries[] = {
     {"Saved to ", "已保存到 ", "保存先："},
     {"Screenshot failed: %s", "截图失败：%s", "スクリーンショット失敗：%s"},
     {"Installing - please wait", "正在安装 - 请稍候", "インストール中 - お待ちください"},
+
+    // Store apps page
+    {"store apps", "商店应用", "ストアアプリ"},
+    {"Loading store list...", "正在读取商店列表...", "ストア一覧を読み込み中..."},
+    {"Store list failed: %s", "商店列表读取失败：%s", "ストア一覧の取得に失敗：%s"},
+    {"No store apps installed", "未安装商店应用", "ストアアプリはありません"},
+    {"%d store app", "%d 个商店应用", "ストアアプリ %d 個"},
+    {"%d store apps", "%d 个商店应用", "ストアアプリ %d 個"},
+    {" (store cache)", "（商店缓存）", "（ストアのキャッシュ）"},
+    {" (online list)", "（在线列表）", "（オンライン一覧）"},
+    {"%d to remove", "删除 %d 个", "削除 %d 件"},
+    {"Removing", "正在删除", "削除中"},
+    {"%d package removed.", "已删除 %d 个软件包。", "%d 個のパッケージを削除しました。"},
+    {"%d packages removed.", "已删除 %d 个软件包。", "%d 個のパッケージを削除しました。"},
+    {"Run apt autoremove to drop what they pulled in.", "运行 apt autoremove 可清理其依赖。",
+     "依存パッケージは apt autoremove で削除できます。"},
+    {"Nothing was removed.", "未删除任何内容。", "何も削除されていません。"},
+    {"Mark", "标记", "選択"},
+    {"Remove", "删除", "削除"},
+    {"APPS", "应用", "アプリ"},
+    {"Mark / unmark", "标记 / 取消", "選択 / 解除"},
+    {"Remove marked (or this)", "删除已标记（或当前）", "選択分（または現在）を削除"},
+    {"Reload list", "重新读取", "再読み込み"},
 };
 
 constexpr int kUnset = -1;

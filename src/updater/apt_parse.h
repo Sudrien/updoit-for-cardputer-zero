@@ -17,6 +17,7 @@ enum class Operation {
     Refresh,     // apt-get update
     Clean,       // apt-get clean (frees the package cache)
     Download,    // apt-get dist-upgrade --download-only (fetch now, install later)
+    Remove,      // apt-get remove <packages> (store apps)
 };
 
 const char* operation_label(Operation op);

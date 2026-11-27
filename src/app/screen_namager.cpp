@@ -70,6 +70,9 @@ void ScreenManager::show_page(model::AppPage page) {
         case model::AppPage::Result:
             next = std::make_unique<screen::ResultScreen>(view_model_, assets_);
             break;
+        case model::AppPage::Apps:
+            next = std::make_unique<screen::AppsScreen>(view_model_, assets_);
+            break;
     }
     load_screen(std::move(next));
     loaded_page_ = page;

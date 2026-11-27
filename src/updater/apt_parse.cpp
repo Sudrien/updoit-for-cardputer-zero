@@ -71,6 +71,8 @@ const char* operation_label(Operation op) {
             return "Clean caches";
         case Operation::Download:
             return "Download updates";
+        case Operation::Remove:
+            return "Remove apps";
     }
     return "";
 }
@@ -89,6 +91,8 @@ const char* operation_apt_verb(Operation op) {
             return "clean";
         case Operation::Download:
             return "dist-upgrade"; // planned and fetched like dist-upgrade, never installed
+        case Operation::Remove:
+            return "remove"; // followed by the package names
     }
     return "";
 }

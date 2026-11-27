@@ -14,11 +14,14 @@ enum class AppPage {
     Confirm  = 2, // review the plan
     Progress = 3, // downloading / installing
     Result   = 4, // done / failed / cancelled
+    Apps     = 5, // installed store apps, pick some to remove
 };
 
-constexpr int kMenuItemCount = 7;
+constexpr int kMenuItemCount = 8;
+// Opens the store-apps page (not an apt operation by itself).
+constexpr int kMenuStoreApps = 6;
 // Last row: switch APT's daily list refresh on/off (not an apt operation).
-constexpr int kMenuDailyRefresh = 6;
+constexpr int kMenuDailyRefresh = 7;
 
 class BaseModel {
 public:

@@ -24,6 +24,12 @@
 - **Install progress** from apt's own status output.
 - **Daily background check** like DietPi's `CONFIG_CHECK_APT_UPDATES`: a systemd timer counts
   pending upgrades, and the menu shows the result instantly.
+- **Remove store apps** (`apt remove`, menu row 7): lists installed packages that the
+  CardputerZero app store publishes, matched by package name against the store catalog. The
+  catalog is the copy the AppStore keeps in `~/.cache/cardputerzero-appstore/registry-*.json`;
+  if the store has never been opened, the registry is downloaded instead (global, then the CN
+  mirror). Mark apps with Space, press Enter for the usual simulated-run preview, then confirm.
+  Updoit itself and Essential packages are never listed.
 - **Red badge on the launcher icon** with the number of pending updates (1+, 4+, 9+, 14+, then steps of 5 up to 99+).
 - **sudo password** asked on launch (skipped when running as root or with passwordless sudo),
   kept in memory only and never written anywhere.
@@ -41,8 +47,9 @@ guard, reboot prompt, network check, auto-upgrade, pipelined download+install).
 | Page | Keys |
 | --- | --- |
 | Password | type, `Enter` unlock, `Backspace` delete, `Esc` quit |
-| Menu | `Up`/`Down` or `W`/`S` choose (the list scrolls), `1`-`6` run directly, `Enter` run, `Esc` quit |
+| Menu | `Up`/`Down` or `W`/`S` choose (the list scrolls), `1`-`8` run directly, `Enter` run, `Esc` quit |
 | Confirm | `Up`/`Down` scroll, `Enter` download + install, `Esc` back |
+| Store apps | `Up`/`Down` choose, `Space` mark, `Enter` remove marked (or the selected one), `R` reload, `Esc` back |
 | Progress | `Esc` cancel (checking and downloading only; never mid-install) |
 | Result | `Up`/`Down` scroll, `Enter`/`Esc` back to menu |
 

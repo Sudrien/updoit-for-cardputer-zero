@@ -6,6 +6,7 @@
 
 #include "apt_parse.h"
 #include "status_cache.h"
+#include "store_apps.h"
 
 #include <cstdio>
 #include <string>
@@ -115,12 +116,71 @@ void test_format_bytes() {
 
 } // namespace
 
+void test_store_apps() {
+    // Published catalog: download.package wins, \u escapes decode, junk names are skipped.
+    const std::string catalog = R"({"schema": 1, "apps": [
+        {"title": "Doody Calls", "version": "2.0.11", "download": {"package": "doodycalls", "size": 12}},
+        {"title": "Caf\u00e9 \ud83d\ude00", "package": "cafe-app"},
+        {"title": "Bad", "download": {"package": "rm -rf /"}},
+        {"title": "Updoit", "download": {"package": "updoit-for-cardputer-zero"}},
+        {"title": "Core", "download": {"package": "corepkg"}},
+        {"download": {"package": "untitled"}}
+    ]})";
+    std::map<std::string, std::string> map;
+    CHECK(updater::parse_store_registry(catalog, map));
+    CHECK(map.size() == 5);
+    CHECK(map["doodycalls"] == "Doody Calls");
+    CHECK(map["cafe-app"] == "Caf\xc3\xa9 \xf0\x9f\x98\x80");
+    CHECK(map["untitled"] == "untitled");
+    CHECK(map.count("rm -rf /") == 0);
+
+    // AppStore cache record wraps the catalog in "index" / "full".
+    std::map<std::string, std::string> cached;
+    CHECK(updater::parse_store_registry(
+        R"({"status": "ok", "index": {"apps": [{"title": "A", "download": {"package": "aa"}}]},
+            "full": {"apps": [{"title": "B", "download": {"package": "bb"}}]}})",
+        cached));
+    CHECK(cached.size() == 2);
+    CHECK(cached["aa"] == "A" && cached["bb"] == "B");
+
+    std::map<std::string, std::string> none;
+    CHECK(!updater::parse_store_registry("{\"apps\": [", none));
+    CHECK(!updater::parse_store_registry("{\"other\": 1}", none));
+    CHECK(!updater::parse_store_registry("[1, 2]", none));
+
+    // dpkg-query rows: status, package, version, installed-size (kB), essential.
+    const std::string dpkg =
+        "ii \tdoodycalls\t2.0.11\t20480\tno\n"
+        "ii \tcafe-app\t1.0\t\t\n"
+        "rc \tuntitled\t0.1\t10\t\n"            // removed, config left: not offered
+        "ii \tupdoit-for-cardputer-zero\t0.2.9\t900\t\n" // protected
+        "ii \tcorepkg\t1\t1\tyes\n"              // essential
+        "ii \tlibc6\t2.36\t9000\tno\n";          // not a store app
+    const auto apps = updater::match_installed_store_apps(map, dpkg);
+    CHECK(apps.size() == 2);
+    if (apps.size() == 2) {
+        CHECK(apps[0].package == "cafe-app"); // sorted by title, case-insensitive
+        CHECK(apps[0].installed_kb == 0);
+        CHECK(apps[1].package == "doodycalls");
+        CHECK(apps[1].title == "Doody Calls");
+        CHECK(apps[1].version == "2.0.11");
+        CHECK(apps[1].installed_kb == 20480);
+    }
+
+    CHECK(updater::valid_package_name("lib++-dev.2"));
+    CHECK(!updater::valid_package_name("a"));
+    CHECK(!updater::valid_package_name("Upper"));
+    CHECK(!updater::valid_package_name("x;reboot"));
+    CHECK(!updater::valid_package_name("-dash"));
+}
+
 int main() {
     test_simulation();
     test_print_uris();
     test_status_lines();
     test_status_cache();
     test_format_bytes();
+    test_store_apps();
     if (failures) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

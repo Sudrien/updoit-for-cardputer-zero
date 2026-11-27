@@ -100,6 +100,8 @@ void test_lengths() {
         {"Not checked yet - try Refresh lists", 63}, {"Failed", 31}, {"Cancelled", 31},
         {"Lists refreshed", 31}, {"Caches cleaned", 31}, {"Downloaded", 31}, {"No root access", 31},
         {"Refreshing lists", 47}, {"Cleaning caches", 47}, {"Downloading %d/%d", 47 - 8},
+        {"store apps", 23}, {"Removing", 47}, {"Loading store list...", 95},
+        {"No store apps installed", 95 - 30}, {"%d store apps", 95 - 30 - 4},
     };
     for (const auto lang : {Language::ChineseSimplified, Language::Japanese}) {
         i18n::set_language(lang);

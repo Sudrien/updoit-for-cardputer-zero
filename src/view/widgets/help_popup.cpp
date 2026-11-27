@@ -34,7 +34,7 @@ PageHelp help_for(model::AppPage page) {
             return {"PASSWORD", {{{"type", "sudo password"}, {"ENTER", "Unlock"},
                                   {"BKSP", "Delete"}, {"ESC", "Quit"}}}, 4};
         case model::AppPage::Menu:
-            return {"MENU", {{{"UP/DN  F/X", "Choose"}, {"1 - 7", "Run directly"},
+            return {"MENU", {{{"UP/DN  F/X", "Choose"}, {"1 - 8", "Run directly"},
                               {"ENTER", "Run"}, {"ESC", "Quit"}}}, 4};
         case model::AppPage::Confirm:
             return {"CONFIRM", {{{"UP/DN  F/X", "Scroll list"}, {"ENTER", "Download + install"},
@@ -43,6 +43,10 @@ PageHelp help_for(model::AppPage page) {
             return {"PROGRESS", {{{"ESC", "Cancel (not while"}, {"", "installing)"}}}, 2};
         case model::AppPage::Result:
             return {"RESULT", {{{"UP/DN  F/X", "Scroll"}, {"ENTER / ESC", "Back to menu"}}}, 2};
+        case model::AppPage::Apps:
+            return {"APPS", {{{"UP/DN  F/X", "Choose"}, {"SPACE", "Mark / unmark"},
+                              {"ENTER", "Remove marked (or this)"}, {"R", "Reload list"},
+                              {"ESC", "Back"}}}, 5};
     }
     return {"", {}, 0};
 }

@@ -75,8 +75,9 @@ public:
     UpgradeJob(const UpgradeJob&) = delete;
     UpgradeJob& operator=(const UpgradeJob&) = delete;
 
-    // Starts planning (or, for Refresh, runs it straight away).
-    bool start(Operation op);
+    // Starts planning (or, for Refresh, runs it straight away). `packages` is the
+    // argument list for Operation::Remove and must be empty for everything else.
+    bool start(Operation op, const std::vector<std::string>& packages = {});
     // Proceeds from AwaitingConfirm.
     bool confirm();
     // Cancels planning/downloading/confirmation. Ignored while installing.
@@ -109,6 +110,7 @@ private:
     std::deque<std::string> log_;
     Plan plan_;
     std::vector<DownloadItem> downloads_;
+    std::vector<std::string> packages_; // Operation::Remove arguments
 };
 
 // Default staging directory: $XDG_CACHE_HOME/updoit/archives, ~/.cache/updoit/archives,

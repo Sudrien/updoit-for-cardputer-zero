@@ -79,6 +79,12 @@ std::string utf8_head(const std::string& text, size_t max) {
     return text.substr(0, end);
 }
 
+// Packages "apt autoremove" would drop, as last counted by updoit-check.
+int cache_autoremovable() {
+    const auto cache = updater::read_status_cache();
+    return cache.valid ? cache.autoremovable : 0;
+}
+
 void wipe(std::string& s) {
     volatile char* p = s.empty() ? nullptr : &s[0];
     for (size_t i = 0; i < s.size(); ++i) {
@@ -96,8 +102,9 @@ updater::JobConfig job_config() {
     return config;
 }
 
-// The last row (kMenuDailyRefresh) is not an apt operation; menu_select handles it.
-constexpr Operation kMenuOps[model::kMenuDailyRefresh] = {
+// The last two rows (store apps, daily refresh) are not apt operations; menu_select
+// handles them.
+constexpr Operation kMenuOps[model::kMenuStoreApps] = {
     Operation::Refresh,
     Operation::Download,
     Operation::Upgrade,
@@ -122,7 +129,7 @@ BaseViewModel::BaseViewModel()
       menu_hint_subject_{reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
                          reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
                          reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
-                         reactive::StringSubject<24>("")},
+                         reactive::StringSubject<24>(""), reactive::StringSubject<24>("")},
       daily_label_subject_(""),
       confirm_summary_subject_(""),
       progress_title_subject_(""),
@@ -134,11 +141,18 @@ BaseViewModel::BaseViewModel()
       can_cancel_subject_(false),
       result_title_subject_(""),
       result_text_subject_(""),
-      result_tone_subject_(0) {}
+      result_tone_subject_(0),
+      apps_status_subject_(""),
+      apps_index_subject_(0),
+      apps_revision_subject_(0) {}
 
 BaseViewModel::~BaseViewModel() {
     if (auth_future_.valid()) {
         auth_future_.wait();
+    }
+    apps_cancel_ = true;
+    if (apps_future_.valid()) {
+        apps_future_.wait();
     }
     wipe(password_input_);
     job_.reset(); // joins the worker before privilege_ goes away
@@ -178,6 +192,11 @@ void BaseViewModel::tick() {
         else {
             password_message_subject_.set(tr("Wrong password, try again"));
         }
+    }
+
+    if (apps_future_.valid() &&
+        apps_future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        finish_apps_load(apps_future_.get());
     }
 
     const auto s = job_->snapshot();
@@ -241,7 +260,7 @@ void BaseViewModel::back() {
             job_->reset();
             job_revision_ = job_->snapshot().revision;
             last_phase_ = Phase::Idle;
-            show_page(model::AppPage::Menu);
+            show_page(return_to_apps_ ? model::AppPage::Apps : model::AppPage::Menu);
             break;
         case model::AppPage::Progress:
             job_->cancel(); // ignored while installing
@@ -253,6 +272,15 @@ void BaseViewModel::back() {
             }
             job_->reset();
             refresh_updates_text();
+            if (return_to_apps_) {
+                open_apps(); // the list changed: load it again
+                break;
+            }
+            show_page(model::AppPage::Menu);
+            break;
+        case model::AppPage::Apps:
+            apps_cancel_ = true; // a running load finishes in the background
+            return_to_apps_ = false;
             show_page(model::AppPage::Menu);
             break;
     }
@@ -317,7 +345,7 @@ const char* BaseViewModel::menu_label(int index) {
     static const char* const kLabels[model::kMenuItemCount] = {
         "apt update",     "apt dist-upgrade -d", "apt upgrade",
         "apt dist-upgrade", "apt autoremove",    "apt clean",
-        "Turn daily check on",
+        "apt remove",       "Turn daily check on",
     };
     return tr(kLabels[index]); // the apt commands are not in the table and stay as they are
 }
@@ -388,6 +416,7 @@ void BaseViewModel::refresh_updates_text() {
                                   ? "?"
                                   : (cache.cache_bytes == 0 ? tr("empty")
                                                             : updater::format_bytes(cache.cache_bytes).c_str()));
+    menu_hint_subject_[model::kMenuStoreApps].set(tr("store apps"));
     refresh_daily_row();
 }
 
@@ -405,19 +434,137 @@ void BaseViewModel::menu_select(int index) {
         toggle_daily_refresh();
         return;
     }
+    if (model_.menu_index() == model::kMenuStoreApps) {
+        open_apps();
+        return;
+    }
     const auto op = kMenuOps[model_.menu_index()];
+    return_to_apps_ = false;
     if (job_->start(op)) {
-        // The first snapshot moves us on; show the progress page while planning.
-        progress_title_subject_.set(tr(op == Operation::Refresh ? "Refreshing lists"
-                                       : op == Operation::Clean ? "Cleaning caches"
-                                                                : "Checking"));
-        progress_detail_subject_.set(updater::operation_apt_verb(op));
-        progress_value_subject_.set(0);
-        log_line_subject_.set("");
-        for (int i = 0; i < kFileSlots; ++i) {
-            file_value_subject_[i].set(-1);
+        begin_progress(op);
+    }
+}
+
+void BaseViewModel::begin_progress(Operation op) {
+    // The first snapshot moves us on; show the progress page while planning.
+    progress_title_subject_.set(tr(op == Operation::Refresh ? "Refreshing lists"
+                                   : op == Operation::Clean ? "Cleaning caches"
+                                                            : "Checking"));
+    progress_detail_subject_.set(updater::operation_apt_verb(op));
+    progress_value_subject_.set(0);
+    log_line_subject_.set("");
+    for (int i = 0; i < kFileSlots; ++i) {
+        file_value_subject_[i].set(-1);
+    }
+    show_page(model::AppPage::Progress);
+}
+
+// ---------------------------------------------------------------------------- store apps
+
+lv_subject_t* BaseViewModel::apps_status_subject() { return apps_status_subject_.native(); }
+lv_subject_t* BaseViewModel::apps_index_subject() { return apps_index_subject_.native(); }
+lv_subject_t* BaseViewModel::apps_revision_subject() { return apps_revision_subject_.native(); }
+
+void BaseViewModel::open_apps() {
+    return_to_apps_ = true;
+    show_page(model::AppPage::Apps);
+    apps_reload();
+}
+
+void BaseViewModel::apps_reload() {
+    if (apps_loading_) {
+        return;
+    }
+    if (apps_future_.valid()) {
+        apps_future_.wait(); // a cancelled load from an earlier visit
+        apps_future_.get();
+    }
+    apps_loading_ = true;
+    apps_cancel_ = false;
+    apps_.clear();
+    apps_marked_.clear();
+    apps_index_subject_.set(0);
+    apps_status_subject_.set(tr("Loading store list..."));
+    apps_revision_subject_.set(apps_revision_subject_.value() + 1);
+    apps_future_ = std::async(std::launch::async,
+                              [this]() { return updater::list_store_apps(&apps_cancel_); });
+}
+
+void BaseViewModel::finish_apps_load(const updater::StoreAppList& list) {
+    apps_loading_ = false;
+    if (apps_cancel_) {
+        return; // the page was left
+    }
+    if (!list.ok) {
+        apps_status_subject_.set(
+            utf8_head(i18n::format("Store list failed: %s", list.error.c_str()), 90).c_str());
+    }
+    else {
+        apps_ = list.apps;
+        apps_marked_.assign(apps_.size(), false);
+        const bool online = list.source.rfind("https://", 0) == 0;
+        std::string text = apps_.empty()
+                               ? std::string(tr("No store apps installed"))
+                               : i18n::format(apps_.size() == 1 ? "%d store app" : "%d store apps",
+                                              static_cast<int>(apps_.size()));
+        text += tr(online ? " (online list)" : " (store cache)");
+        apps_status_subject_.set(text.c_str());
+    }
+    apps_index_subject_.set(0);
+    apps_revision_subject_.set(apps_revision_subject_.value() + 1);
+}
+
+std::vector<BaseViewModel::AppRow> BaseViewModel::app_rows() const {
+    std::vector<AppRow> rows;
+    rows.reserve(apps_.size());
+    for (size_t i = 0; i < apps_.size(); ++i) {
+        AppRow row;
+        row.title = apps_[i].title;
+        row.detail = apps_[i].installed_kb ? updater::format_bytes(apps_[i].installed_kb * 1024)
+                                           : apps_[i].version;
+        row.marked = i < apps_marked_.size() && apps_marked_[i];
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
+void BaseViewModel::apps_move(int delta) {
+    const int n = static_cast<int>(apps_.size());
+    if (n == 0) {
+        return;
+    }
+    apps_index_subject_.set(((apps_index_subject_.value() + delta) % n + n) % n);
+}
+
+void BaseViewModel::apps_toggle() {
+    const int i = apps_index_subject_.value();
+    if (i < 0 || i >= static_cast<int>(apps_marked_.size())) {
+        return;
+    }
+    apps_marked_[i] = !apps_marked_[i];
+    apps_revision_subject_.set(apps_revision_subject_.value() + 1);
+}
+
+void BaseViewModel::apps_remove() {
+    if (apps_loading_ || apps_.empty()) {
+        return;
+    }
+    std::vector<std::string> packages;
+    for (size_t i = 0; i < apps_.size(); ++i) {
+        if (apps_marked_[i]) {
+            packages.push_back(apps_[i].package);
         }
-        show_page(model::AppPage::Progress);
+    }
+    if (packages.empty()) {
+        const int i = apps_index_subject_.value();
+        if (i < 0 || i >= static_cast<int>(apps_.size())) {
+            return;
+        }
+        packages.push_back(apps_[i].package);
+    }
+    return_to_apps_ = true;
+    if (job_->start(Operation::Remove, packages)) {
+        begin_progress(Operation::Remove);
     }
 }
 
@@ -473,6 +620,17 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
 
         case Phase::AwaitingConfirm: {
             std::string summary = s.operation == Operation::Download ? tr("Download only: ") : "";
+            if (s.operation == Operation::Remove && s.upgrades == 0) {
+                summary += i18n::format("%d to remove", s.removals);
+                if (s.new_installs) {
+                    summary += i18n::format(", %d new", s.new_installs);
+                }
+                confirm_summary_subject_.set(summary.c_str());
+                if (previous != Phase::AwaitingConfirm) {
+                    show_page(model::AppPage::Confirm);
+                }
+                break;
+            }
             summary += i18n::format("%d upgrade", s.upgrades);
             if (s.new_installs) {
                 summary += i18n::format(", %d new", s.new_installs);
@@ -522,6 +680,7 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
             }
             progress_title_subject_.set(tr(s.operation == Operation::Refresh ? "Refreshing lists"
                                            : s.operation == Operation::Clean ? "Cleaning caches"
+                                           : s.operation == Operation::Remove ? "Removing"
                                                                              : "Installing"));
             progress_detail_subject_.set(s.install_status.empty() ? tr("Starting apt...")
                                                                   : s.install_status.c_str());
@@ -559,6 +718,14 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
                     s.operation != Operation::Refresh) {
                     text = tr("Nothing to do.");
                 }
+                else if (s.operation == Operation::Remove && s.upgrades + s.new_installs == 0) {
+                    text = i18n::format(s.removals == 1 ? "%d package removed." : "%d packages removed.",
+                                        s.removals);
+                    if (cache_autoremovable() > 0) {
+                        text += "\n";
+                        text += tr("Run apt autoremove to drop what they pulled in.");
+                    }
+                }
                 else if (!updater::operation_is_direct(s.operation)) {
                     text = i18n::format("%d upgraded", s.upgrades);
                     if (s.new_installs) {
@@ -583,7 +750,8 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
             else {
                 result_title_subject_.set(tr("Cancelled"));
                 result_tone_subject_.set(2);
-                text = tr("Nothing was installed.");
+                text = tr(s.operation == Operation::Remove ? "Nothing was removed."
+                                                           : "Nothing was installed.");
             }
             text = utf8_tail(text, 500);
             result_text_subject_.set(text.c_str());

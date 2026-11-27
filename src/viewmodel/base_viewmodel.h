@@ -10,10 +10,12 @@
 #include "base_model.h"
 
 #include "privilege.h"
+#include "store_apps.h"
 #include "upgrade_job.h"
 
 #include "lvgl.h"
 
+#include <atomic>
 #include <future>
 #include <memory>
 #include <string>
@@ -86,6 +88,23 @@ public:
     lv_subject_t* result_text_subject();
     lv_subject_t* result_tone_subject(); // 0 ok, 1 failed, 2 cancelled
 
+    // ---- store apps page ----
+    struct AppRow {
+        std::string title;
+        std::string detail; // installed size
+        bool marked = false;
+    };
+    lv_subject_t* apps_status_subject();
+    lv_subject_t* apps_index_subject();
+    // Bumped whenever the rows change (list loaded, a mark toggled).
+    lv_subject_t* apps_revision_subject();
+    std::vector<AppRow> app_rows() const;
+    void apps_move(int delta);
+    void apps_toggle();
+    void apps_reload();
+    // Plans `apt-get remove` for the marked apps, or the selected one if none is marked.
+    void apps_remove();
+
     // Esc on any page: cancel / back / quit, depending on where we are.
     void back();
 
@@ -98,6 +117,9 @@ private:
     void toggle_daily_refresh();
     void publish_job(const updater::JobSnapshot& s);
     void publish_password_mask();
+    void open_apps();
+    void finish_apps_load(const updater::StoreAppList& list);
+    void begin_progress(updater::Operation op);
 
     model::BaseModel model_;
     updater::Privilege privilege_;
@@ -107,6 +129,14 @@ private:
 
     std::string password_input_;
     std::future<bool> auth_future_;
+
+    std::future<updater::StoreAppList> apps_future_;
+    std::atomic<bool> apps_cancel_{false};
+    std::vector<updater::StoreApp> apps_;
+    std::vector<bool> apps_marked_;
+    bool apps_loading_ = false;
+    // A removal started from the apps page returns there instead of the menu.
+    bool return_to_apps_ = false;
 
     reactive::StringSubject<32> title_subject_;
     reactive::BoolSubject dark_mode_subject_;
@@ -136,6 +166,10 @@ private:
     reactive::StringSubject<32> result_title_subject_;
     reactive::StringSubject<512> result_text_subject_;
     reactive::IntSubject result_tone_subject_;
+
+    reactive::StringSubject<96> apps_status_subject_;
+    reactive::IntSubject apps_index_subject_;
+    reactive::IntSubject apps_revision_subject_;
 };
 
 } // namespace viewmodel

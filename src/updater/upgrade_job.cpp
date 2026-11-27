@@ -5,6 +5,7 @@
 #include "upgrade_job.h"
 
 #include "process.h"
+#include "store_apps.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -110,7 +111,15 @@ void UpgradeJob::join() {
     }
 }
 
-bool UpgradeJob::start(Operation op) {
+bool UpgradeJob::start(Operation op, const std::vector<std::string>& packages) {
+    if ((op == Operation::Remove) == packages.empty()) {
+        return false;
+    }
+    for (const auto& p : packages) {
+        if (!valid_package_name(p)) {
+            return false; // the names end up in a shell command line
+        }
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto p = state_.phase;
@@ -130,6 +139,7 @@ bool UpgradeJob::start(Operation op) {
         log_.clear();
         plan_ = Plan{};
         downloads_.clear();
+        packages_ = packages;
     }
     if (operation_is_direct(op)) {
         worker_ = std::thread(&UpgradeJob::execute_worker, this, op);
@@ -248,9 +258,15 @@ void UpgradeJob::plan_worker(Operation op) {
     set_phase(Phase::Planning);
     const std::string verb = operation_apt_verb(op);
 
+    std::vector<std::string> packages;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        packages = packages_;
+    }
     std::string sim_output;
     const int sim_code =
-        run_capture(concat(apt_env(), {"apt-get", "-s", "-o", "Debug::NoLocking=1", verb}),
+        run_capture(concat(concat(apt_env(), {"apt-get", "-s", "-o", "Debug::NoLocking=1", verb}),
+                           packages),
                     sim_output, &cancel_);
     if (sim_code == kCancelled) {
         fail("cancelled");
@@ -433,6 +449,13 @@ void UpgradeJob::execute_worker(Operation op) {
                           "-o Dpkg::Options::=--force-confdef "
                           "-o Dpkg::Options::=--force-confold ";
     apt_cmd += verb;
+    {
+        // Names were checked by valid_package_name() in start(): no shell metacharacters.
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& p : packages_) {
+            apt_cmd += " " + p;
+        }
+    }
     if (!run_privileged({"sh", "-c", apt_cmd}, true)) {
         fail("apt-get " + verb + " failed; see log");
         return;
