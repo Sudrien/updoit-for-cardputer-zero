@@ -32,10 +32,20 @@ POKE="$APPLAUNCH_DIR/applications/.updoit-for-cardputer-zero-poke"
 # user LIVE_ICON and POKE, and both are rewritten in place (no new files in root-owned
 # directories). The .desktop file is left alone: the launcher orders apps by its mtime.
 update_icon() { # $1 = upgradable count
-    case "$1" in
-        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9) variant=$1 ;;
-        *) variant=9plus ;;
-    esac
+    # Thresholds 1+, 4+, 9+, 14+, 19+ ... 99+ (steps of 5 after 9).
+    n=$1
+    case "$n" in '' | *[!0-9]*) n=0 ;; esac
+    if [ "$n" -le 0 ]; then
+        variant=0
+    elif [ "$n" -lt 4 ]; then
+        variant=1plus
+    elif [ "$n" -lt 9 ]; then
+        variant=4plus
+    elif [ "$n" -ge 99 ]; then
+        variant=99plus
+    else
+        variant=$(( 9 + (n - 9) / 5 * 5 ))plus
+    fi
     src="$BADGE_DIR/updoit-badge-$variant.png"
     [ -r "$src" ] || return 0
     [ -d "$(dirname "$LIVE_ICON")" ] || return 0

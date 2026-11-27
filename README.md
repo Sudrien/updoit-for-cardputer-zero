@@ -24,7 +24,7 @@
 - **Install progress** from apt's own status output.
 - **Daily background check** like DietPi's `CONFIG_CHECK_APT_UPDATES`: a systemd timer counts
   pending upgrades, and the menu shows the result instantly.
-- **Red badge on the launcher icon** with the number of pending updates (1-9, then 9+).
+- **Red badge on the launcher icon** with the number of pending updates (1+, 4+, 9+, 14+, then steps of 5 up to 99+).
 - **sudo password** asked on launch (skipped when running as root or with passwordless sudo),
   kept in memory only and never written anywhere.
 - **English, Simplified Chinese and Japanese UI**, following the system locale like the
@@ -73,7 +73,7 @@ thread that the UI polls every 100 ms.
 | `/lib/systemd/system/updoit-for-cardputer-zero-check.{service,timer}` | 10 min after boot, then daily |
 | `/etc/updoit-for-cardputer-zero/updoit.conf` | `UPDOIT_CHECK_APT_UPDATES=0/1/2` (off / check only / auto, planned) |
 | `/var/lib/updoit-for-cardputer-zero/status` | cached counts (upgrade, full-upgrade, autoremove) and last update time, written by the check; survives reboots |
-| `/usr/share/updoit-for-cardputer-zero/icons/updoit-badge-*.png` | icon variants: no badge, 1-9, 9+ |
+| `/usr/share/updoit-for-cardputer-zero/icons/updoit-badge-*.png` | icon variants: no badge, 1+, 4+, 9+, 14+ … 99+ |
 | `/usr/share/APPLaunch/share/images/updoit-for-cardputer-zero-live.png` | the icon the launcher shows; shipped as the no-badge variant, rewritten by the check |
 | `/usr/lib/tmpfiles.d/updoit-for-cardputer-zero.conf` | ownership of the check's state dir, the live icon and the poke file (the service user itself is created by `postinst`) |
 
