@@ -53,7 +53,7 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/badge/"
     FILES_MATCHING PATTERN "updoit-badge-*.png"
 )
 # Shipped so the .desktop Icon= exists in the package; updoit-check rewrites it.
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/badge/updoit-badge-0.png"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/badge/updoit-badge-none.png"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/APPLaunch/share/images"
     RENAME "updoit-for-cardputer-zero-live.png"
 )
