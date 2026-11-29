@@ -74,6 +74,7 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/updoit.conf"
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/systemd/updoit-for-cardputer-zero-check.service"
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/systemd/updoit-for-cardputer-zero-check.timer"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/systemd/updoit-for-cardputer-zero-check.path"
     # literal "lib": CMAKE_INSTALL_LIBDIR can be a multiarch dir, which systemd ignores
     DESTINATION "lib/systemd/system"
 )

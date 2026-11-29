@@ -75,7 +75,7 @@ thread that the UI polls every 100 ms.
 | Path | Purpose |
 | --- | --- |
 | `/usr/bin/updoit-for-cardputer-zero` | the app (started by the launcher) |
-| `/usr/lib/updoit-for-cardputer-zero/updoit-check` | daily check script |
+| `/usr/lib/updoit-for-cardputer-zero/updoit-check` | daily check script; also run by `updoit-for-cardputer-zero-check.path` whenever `/var/lib/dpkg/status` changes, so the icon follows apt runs made outside the app |
 | `/usr/lib/updoit-for-cardputer-zero/updoit-cli` | headless driver, useful over SSH |
 | `/lib/systemd/system/updoit-for-cardputer-zero-check.{service,timer}` | 10 min after boot, then daily |
 | `/etc/updoit-for-cardputer-zero/updoit.conf` | `UPDOIT_CHECK_APT_UPDATES=0/1/2` (off / check only / auto, planned) |

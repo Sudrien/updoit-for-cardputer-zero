@@ -24,6 +24,9 @@ if [ "$1" = "configure" ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
         systemctl enable $P-check.timer >/dev/null 2>&1 || true
         systemctl start $P-check.timer >/dev/null 2>&1 || true
+        # Recount after every dpkg change, not only after the app's own runs.
+        systemctl enable $P-check.path >/dev/null 2>&1 || true
+        systemctl start $P-check.path >/dev/null 2>&1 || true
         # First count and badge now, as the service user (no network needed).
         systemctl start --no-block $P-check.service >/dev/null 2>&1 || true
     fi

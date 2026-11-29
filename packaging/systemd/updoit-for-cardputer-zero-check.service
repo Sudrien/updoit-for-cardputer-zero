@@ -12,6 +12,9 @@ Type=oneshot
 # recounts from the current lists and updates the badge.
 User=updoit-for-cardputer-zero
 Group=updoit-for-cardputer-zero
+# dpkg touches its status file many times during one upgrade. Starts that arrive while
+# this oneshot is still waiting are merged, so the count runs once, after things settle.
+ExecStartPre=/bin/sleep 10
 ExecStart=/usr/lib/updoit-for-cardputer-zero/updoit-check
 NoNewPrivileges=yes
 Nice=10

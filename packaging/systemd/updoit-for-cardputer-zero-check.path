@@ -1,0 +1,12 @@
+[Unit]
+Description=Updoit: recount pending updates after dpkg changes packages
+Documentation=https://github.com/Sudrien/updoit-for-cardputer-zero
+
+[Path]
+# dpkg rewrites its status file as packages are installed, upgraded or removed, whether
+# by the app, apt on the command line or an unattended run. Triggers the check service
+# of the same name, which recounts and refreshes the launcher icon.
+PathChanged=/var/lib/dpkg/status
+
+[Install]
+WantedBy=multi-user.target
