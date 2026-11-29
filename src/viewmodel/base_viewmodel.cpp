@@ -139,6 +139,7 @@ BaseViewModel::BaseViewModel()
       file_value_subject_{reactive::IntSubject(-1), reactive::IntSubject(-1)},
       log_line_subject_(""),
       can_cancel_subject_(false),
+      syncing_subject_(false),
       result_title_subject_(""),
       result_text_subject_(""),
       result_tone_subject_(0),
@@ -598,6 +599,7 @@ lv_subject_t* BaseViewModel::file_name_subject(int slot) { return file_name_subj
 lv_subject_t* BaseViewModel::file_value_subject(int slot) { return file_value_subject_[slot].native(); }
 lv_subject_t* BaseViewModel::log_line_subject() { return log_line_subject_.native(); }
 lv_subject_t* BaseViewModel::can_cancel_subject() { return can_cancel_subject_.native(); }
+lv_subject_t* BaseViewModel::syncing_subject() { return syncing_subject_.native(); }
 lv_subject_t* BaseViewModel::result_title_subject() { return result_title_subject_.native(); }
 lv_subject_t* BaseViewModel::result_text_subject() { return result_text_subject_.native(); }
 lv_subject_t* BaseViewModel::result_tone_subject() { return result_tone_subject_.native(); }
@@ -606,6 +608,10 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
     const Phase previous = last_phase_;
     last_phase_ = s.phase;
     can_cancel_subject_.set(s.can_cancel);
+    // Network activity, shown as SYNC in the header like the Store: package
+    // downloads, and apt-get update fetching the lists.
+    syncing_subject_.set(s.phase == Phase::Downloading ||
+                         (s.phase == Phase::Installing && s.operation == Operation::Refresh));
     if (!s.log_tail.empty()) {
         log_line_subject_.set(s.log_tail.back().c_str());
     }

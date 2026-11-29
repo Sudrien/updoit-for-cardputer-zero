@@ -82,6 +82,7 @@ public:
     lv_subject_t* file_value_subject(int slot); // 0..1000, -1 = hidden
     lv_subject_t* log_line_subject();
     lv_subject_t* can_cancel_subject();
+    lv_subject_t* syncing_subject(); // true while fetching from the network (header SYNC)
 
     // ---- result page ----
     lv_subject_t* result_title_subject();
@@ -162,6 +163,7 @@ private:
     reactive::IntSubject file_value_subject_[kFileSlots];
     reactive::StringSubject<128> log_line_subject_;
     reactive::BoolSubject can_cancel_subject_;
+    reactive::BoolSubject syncing_subject_;
 
     reactive::StringSubject<32> result_title_subject_;
     reactive::StringSubject<512> result_text_subject_;
