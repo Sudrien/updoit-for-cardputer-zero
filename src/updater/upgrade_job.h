@@ -95,6 +95,8 @@ private:
     void execute_worker(Operation op);
 
     bool run_privileged(const std::vector<std::string>& argv, bool track_status);
+    // Re-counts pending packages (status cache + launcher icon) via the status helper.
+    void refresh_status(Operation op);
     void set_phase(Phase phase);
     void fail(const std::string& message);
     void log(const std::string& line);

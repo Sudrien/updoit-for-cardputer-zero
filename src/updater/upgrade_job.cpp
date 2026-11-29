@@ -304,6 +304,12 @@ void UpgradeJob::plan_worker(Operation op) {
         items = parse_print_uris(uris);
     }
 
+    if (plan.empty() && op != Operation::Refresh) {
+        // Nothing to do although the menu offered it: the cached count or the launcher icon
+        // is stale. Recount before reporting Done so the UI reads the fresh cache.
+        refresh_status(op);
+    }
+
     std::lock_guard<std::mutex> lock(mutex_);
     state_.upgrades = plan.upgrades();
     state_.new_installs = plan.new_installs();
@@ -348,6 +354,18 @@ bool UpgradeJob::run_privileged(const std::vector<std::string>& argv, bool track
     const int code = run_process(run);
     wipe(run.stdin_data);
     return code == 0;
+}
+
+void UpgradeJob::refresh_status(Operation op) {
+    std::error_code ec;
+    if (!privilege_.ready() || !fs::exists(config_.status_helper, ec)) {
+        return;
+    }
+    // After "Refresh lists" the lists are new: have the helper stamp the update time.
+    if (!run_privileged({config_.status_helper, op == Operation::Refresh ? "--updated" : "--no-update"},
+                        false)) {
+        log("could not refresh the update count (" + config_.status_helper + ")");
+    }
 }
 
 void UpgradeJob::execute_worker(Operation op) {
@@ -457,6 +475,8 @@ void UpgradeJob::execute_worker(Operation op) {
         }
     }
     if (!run_privileged({"sh", "-c", apt_cmd}, true)) {
+        // dpkg may have installed some packages before failing: keep the count and icon true.
+        refresh_status(op);
         fail("apt-get " + verb + " failed; see log");
         return;
     }
@@ -474,12 +494,7 @@ void UpgradeJob::execute_worker(Operation op) {
     }
 
     // 4. Refresh the cached "updates available" count for the launcher/menu.
-    std::error_code ec;
-    if (fs::exists(config_.status_helper, ec)) {
-        // After "Refresh lists" the lists are new: have the helper stamp the update time.
-        run_privileged({config_.status_helper, op == Operation::Refresh ? "--updated" : "--no-update"},
-                       false);
-    }
+    refresh_status(op);
 
     std::lock_guard<std::mutex> lock(mutex_);
     state_.phase = Phase::Done;
