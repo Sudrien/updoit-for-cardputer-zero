@@ -24,20 +24,20 @@ using Hints = std::array<Hint, 3>;
 Hints hints_for(model::AppPage page, bool can_cancel) {
     switch (page) {
         case model::AppPage::Password:
-            return {{{"ESC", "Quit"}, {"ENTER", "Unlock"}, {nullptr, nullptr}}};
+            return {{{"esc", "Quit"}, {"enter", "Unlock"}, {nullptr, nullptr}}};
         case model::AppPage::Menu:
-            return {{{"ESC", "Quit"}, {"UP/DN", "Choose"}, {"1-8", "Run"}}};
+            return {{{"esc", "Quit"}, {"up/dn", "Choose"}, {"1-8", "Run"}}};
         case model::AppPage::Confirm:
-            return {{{"ESC", "Back"}, {"UP/DN", "Scroll"}, {"ENTER", "Start"}}};
+            return {{{"esc", "Back"}, {"up/dn", "Scroll"}, {"enter", "Start"}}};
         case model::AppPage::Progress:
             if (can_cancel) {
-                return {{{"ESC", "Cancel"}, {nullptr, nullptr}, {nullptr, nullptr}}};
+                return {{{"esc", "Cancel"}, {nullptr, nullptr}, {nullptr, nullptr}}};
             }
-            return {{{"", "Please wait..."}, {nullptr, nullptr}, {nullptr, nullptr}}};
+            return {{{nullptr, "Please wait..."}, {nullptr, nullptr}, {nullptr, nullptr}}};
         case model::AppPage::Result:
-            return {{{"UP/DN", "Scroll"}, {"ENTER", "Menu"}, {nullptr, nullptr}}};
+            return {{{"up/dn", "Scroll"}, {"enter", "Menu"}, {nullptr, nullptr}}};
         case model::AppPage::Apps:
-            return {{{"ESC", "Back"}, {"SPACE", "Mark"}, {"ENTER", "Remove"}}};
+            return {{{"esc", "Back"}, {"space", "Mark"}, {"enter", "Remove"}}};
     }
     return {};
 }
@@ -54,19 +54,20 @@ void NavBar::build() {
         return;
     }
 
+    // The Store's key hints: the key in a small outlined keycap, then what it
+    // does, both in secondary grey, on the page background.
     core_obj_ = lv_obj_create(parent_);
     lv_obj_remove_style_all(core_obj_);
     lv_obj_set_size(core_obj_, LV_PCT(100), kNavBarHeight);
     lv_obj_align(core_obj_, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_clear_flag(core_obj_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(core_obj_, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(core_obj_, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+    lv_obj_set_flex_align(core_obj_, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_hor(core_obj_, 10, 0);
-    reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), reactive::ThemeRole::Bar);
+    reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), reactive::ThemeRole::Surface);
 
-    const lv_font_t* key_font = assets_.load_standard_font(14);
-    const lv_font_t* text_font = assets_.load_standard_font(14, app::StandardFontWeight::Regular);
+    const lv_font_t* key_font = assets_.load_standard_font(10, app::StandardFontWeight::Regular);
+    const lv_font_t* text_font = assets_.load_standard_font(12, app::StandardFontWeight::Regular);
 
     for (std::size_t i = 0; i < kMaxHints; ++i) {
         auto* item = lv_obj_create(core_obj_);
@@ -75,15 +76,24 @@ void NavBar::build() {
         lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(item, 4, 0);
+        lv_obj_set_style_pad_column(item, 6, 0);
         lv_obj_clear_flag(item, LV_OBJ_FLAG_SCROLLABLE);
 
-        auto* key = lv_label_create(item);
-        lv_obj_set_style_text_font(key, key_font ? key_font : &lv_font_montserrat_14, 0);
+        auto* cap = lv_obj_create(item);
+        lv_obj_remove_style_all(cap);
+        lv_obj_set_size(cap, LV_SIZE_CONTENT, 15);
+        lv_obj_set_style_pad_hor(cap, 5, 0);
+        lv_obj_set_style_radius(cap, 4, 0);
+        lv_obj_set_style_border_width(cap, 1, 0);
+        lv_obj_clear_flag(cap, LV_OBJ_FLAG_SCROLLABLE);
+        auto* key = lv_label_create(cap);
+        lv_obj_set_style_text_font(key, key_font ? key_font : &lv_font_montserrat_10, 0);
+        lv_obj_align(key, LV_ALIGN_LEFT_MID, 0, 0);
         auto* action = lv_label_create(item);
-        lv_obj_set_style_text_font(action, text_font ? text_font : &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_font(action, text_font ? text_font : &lv_font_montserrat_12, 0);
 
         items_[i] = item;
+        caps_[i] = cap;
         key_labels_[i] = key;
         action_labels_[i] = action;
     }
@@ -104,10 +114,17 @@ void NavBar::update_hints() {
             continue;
         }
         lv_obj_remove_flag(items_[i], LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(key_labels_[i], hints[i].key);
+        if (hints[i].key) {
+            lv_obj_remove_flag(caps_[i], LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(key_labels_[i], hints[i].key);
+        }
+        else {
+            lv_obj_add_flag(caps_[i], LV_OBJ_FLAG_HIDDEN);
+        }
         lv_label_set_text(action_labels_[i], i18n::tr(hints[i].action));
-        lv_obj_set_style_text_color(key_labels_[i], colors.primary, 0);
-        lv_obj_set_style_text_color(action_labels_[i], colors.text, 0);
+        lv_obj_set_style_border_color(caps_[i], colors.keycap, 0);
+        lv_obj_set_style_text_color(key_labels_[i], colors.text_disabled, 0);
+        lv_obj_set_style_text_color(action_labels_[i], colors.text_disabled, 0);
     }
 }
 

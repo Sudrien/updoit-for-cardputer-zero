@@ -61,7 +61,7 @@ void ProgressScreen::build_content(lv_obj_t* content) {
     lv_obj_align(percent, LV_ALIGN_RIGHT_MID, 0, 0);
     reactive::observe_obj(percent, vm.progress_value_subject(), percent_observer);
 
-    auto* overall = style::bar(column, dark, 8);
+    auto* overall = style::bar(column, dark, 4); // the Store's 4 px track
     reactive::bind_bar_value(overall, vm.progress_value_subject());
 
     auto* detail = style::label(column, dark, style::font(assets(), 12));

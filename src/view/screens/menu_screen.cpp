@@ -42,10 +42,12 @@ void MenuScreen::build_content(lv_obj_t* content) {
     reactive::bind_label_text(status, view_model().updates_text_subject());
     style::accent(status, dark, style::Accent::Part::Text, style::Accent::Tone::Muted);
 
-    // Rows live in a scrolling list: seven rows do not fit the content area at once.
+    // Rows live in a scrolling list: eight rows do not fit the content area at once.
+    constexpr int kRowHeight = 18;
+    constexpr int kVisibleRows = 6;
     auto* list = style::box(column);
     lv_obj_set_width(list, LV_PCT(100));
-    lv_obj_set_height(list, 5 * 17); // exactly five rows, so none is half cut off
+    lv_obj_set_height(list, kVisibleRows * kRowHeight); // whole rows only, none half cut off
     lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
@@ -53,29 +55,33 @@ void MenuScreen::build_content(lv_obj_t* content) {
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
 
     for (int i = 0; i < model::kMenuItemCount; ++i) {
+        // The focused row is a grouped card outlined in system blue, as in the
+        // Store's settings.
         auto* row = style::box(list);
-        lv_obj_set_size(row, LV_PCT(100), 17); // five rows fit the 110 px content area
-        lv_obj_set_style_radius(row, 4, 0);
+        lv_obj_set_size(row, LV_PCT(100), kRowHeight);
+        lv_obj_set_style_radius(row, 6, 0);
         lv_obj_set_style_pad_hor(row, 6, 0);
         lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_opa(row, LV_OPA_20, LV_STATE_CHECKED);
-        style::accent(row, dark, style::Accent::Part::Bg, style::Accent::Tone::Primary);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_CHECKED);
+        lv_obj_set_style_border_width(row, 0, 0);
+        lv_obj_set_style_border_width(row, 1, LV_STATE_CHECKED);
+        style::accent(row, dark, style::Accent::Part::Bg, style::Accent::Tone::Card);
+        style::accent(row, dark, style::Accent::Part::Border, style::Accent::Tone::Primary);
 
-        // Hotkey number in the accent colour, like the key names in the bottom bar.
         char number[4];
         lv_snprintf(number, sizeof(number), "%d", i + 1);
-        auto* key = style::label(row, dark, style::font(assets(), 14, true), number);
-        style::accent(key, dark, style::Accent::Part::Text, style::Accent::Tone::Primary);
+        auto* key = style::label(row, dark, style::font(assets(), 12), number);
+        style::accent(key, dark, style::Accent::Part::Text, style::Accent::Tone::Muted);
         lv_obj_align(key, LV_ALIGN_LEFT_MID, 0, 0);
 
-        auto* name = style::label(row, dark, style::font(assets(), 14, true),
+        auto* name = style::label(row, dark, style::font(assets(), 13),
                                   viewmodel::BaseViewModel::menu_label(i));
-        lv_obj_align(name, LV_ALIGN_LEFT_MID, 16, 0);
+        lv_obj_align(name, LV_ALIGN_LEFT_MID, 14, 0);
         if (i == model::kMenuDailyRefresh) {
             reactive::bind_label_text(name, view_model().daily_label_subject());
         }
 
-        auto* hint = style::label(row, dark, style::font(assets(), 12));
+        auto* hint = style::label(row, dark, style::font(assets(), 11));
         reactive::bind_label_text(hint, view_model().menu_hint_subject(i));
         lv_obj_align(hint, LV_ALIGN_RIGHT_MID, 0, 0);
         style::accent(hint, dark, style::Accent::Part::Text, style::Accent::Tone::Muted);
