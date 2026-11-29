@@ -55,6 +55,7 @@ void ResultScreen::build_content(lv_obj_t* content) {
     lv_obj_set_width(text, LV_PCT(100));
     lv_label_set_long_mode(text, LV_LABEL_LONG_MODE_WRAP);
     reactive::bind_label_text(text, vm.result_text_subject());
+    style::snap_to_lines(scroller_, style::font(assets(), 12));
 }
 
 bool ResultScreen::handle_key(uint32_t key) {

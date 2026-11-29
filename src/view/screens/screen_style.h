@@ -96,6 +96,19 @@ inline void accent(lv_obj_t* obj, lv_subject_t* dark_mode, Accent::Part part, Ac
     reactive::observe_obj(obj, dark_mode, accent_observer, reinterpret_cast<void*>(packed));
 }
 
+// A flex-grown scroll area shows whole lines only: the space left on the page
+// is not a multiple of the line height, so snap the area down to one.
+inline void snap_to_lines(lv_obj_t* area, const lv_font_t* f) {
+    lv_obj_update_layout(area);
+    const int32_t line = f ? f->line_height : 0;
+    const int32_t h = lv_obj_get_height(area);
+    if (line <= 0 || h < line) {
+        return;
+    }
+    lv_obj_set_flex_grow(area, 0);
+    lv_obj_set_height(area, h / line * line);
+}
+
 // Thin themed progress bar, value range 0..1000.
 inline lv_obj_t* bar(lv_obj_t* parent, lv_subject_t* dark_mode, int32_t height) {
     auto* b = lv_bar_create(parent);
