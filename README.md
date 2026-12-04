@@ -22,8 +22,9 @@
   and per-file progress. Downloads finish and are verified before apt installs anything, so a
   dropped connection leaves the system untouched. Cancelled downloads resume next time.
 - **Install progress** from apt's own status output.
-- **Daily background check** like DietPi's `CONFIG_CHECK_APT_UPDATES`: a systemd timer counts
-  pending upgrades, and the menu shows the result instantly.
+- **Background check** like DietPi's `CONFIG_CHECK_APT_UPDATES`: a systemd timer counts
+  pending upgrades from the local lists at boot and hourly, and the menu shows the result
+  instantly.
 - **Remove store apps** (`apt remove`, menu row 7): lists installed packages that the
   CardputerZero app store publishes, matched by package name against the store catalog. The
   catalog is the copy the AppStore keeps in `~/.cache/cardputerzero-appstore/registry-*.json`;
@@ -75,20 +76,20 @@ thread that the UI polls every 100 ms.
 | Path | Purpose |
 | --- | --- |
 | `/usr/bin/updoit-for-cardputer-zero` | the app (started by the launcher) |
-| `/usr/lib/updoit-for-cardputer-zero/updoit-check` | daily check script; also run by `updoit-for-cardputer-zero-check.path` whenever `/var/lib/dpkg/status` changes, so the icon follows apt runs made outside the app |
+| `/usr/lib/updoit-for-cardputer-zero/updoit-check` | background check script; also run by `updoit-for-cardputer-zero-check.path` whenever `/var/lib/dpkg/status` changes, so the icon follows apt runs made outside the app |
 | `/usr/lib/updoit-for-cardputer-zero/updoit-cli` | headless driver, useful over SSH |
-| `/lib/systemd/system/updoit-for-cardputer-zero-check.{service,timer}` | 10 min after boot, then daily |
+| `/lib/systemd/system/updoit-for-cardputer-zero-check.{service,timer}` | 1 min after boot, then hourly (offline: it only reads the local lists) |
 | `/etc/updoit-for-cardputer-zero/updoit.conf` | `UPDOIT_CHECK_APT_UPDATES=0/1/2` (off / check only / auto, planned) |
 | `/var/lib/updoit-for-cardputer-zero/status` | cached counts (upgrade, full-upgrade, autoremove) and last update time, written by the check; survives reboots |
 | `/usr/share/updoit-for-cardputer-zero/icons/updoit-badge-*.png` | icon variants: plain, green 0, red 1+, 4+, 9+, 14+ … 99+, yellow `dist-` 1+ … 99+ |
 | `/usr/share/APPLaunch/share/images/updoit-for-cardputer-zero-live.png` | the icon the launcher shows; shipped as the plain variant, rewritten by the check |
 | `/usr/lib/tmpfiles.d/updoit-for-cardputer-zero.conf` | ownership of the check's state dir, the live icon and the poke file (the service user itself is created by `postinst`) |
 
-The badge works with the stock launcher, which watches its `applications/` folder. The daily
-check runs as the unprivileged `updoit-for-cardputer-zero` user (app store rule), so its
+The badge works with the stock launcher, which watches its `applications/` folder. The
+background check runs as the unprivileged `updoit-for-cardputer-zero` user (app store rule), so its
 tmpfiles.d entry gives that user the live icon and `applications/.updoit-for-cardputer-zero-poke`; the check
 rewrites both in place. When the app recounts as root after an upgrade it also creates and
-deletes a file there. The daily check can't run `apt-get update` as that user, so list
+deletes a file there. The check can't run `apt-get update` as that user, so list
 refreshes come from the app's Refresh, or from the OS `apt-daily.timer` once menu item 7
 ("Turn daily check on") is set. That item writes
 `/etc/apt/apt.conf.d/99updoit-for-cardputer-zero` with

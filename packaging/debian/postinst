@@ -23,7 +23,7 @@ if [ "$1" = "configure" ]; then
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
         systemctl enable $P-check.timer >/dev/null 2>&1 || true
-        systemctl start $P-check.timer >/dev/null 2>&1 || true
+        systemctl restart $P-check.timer >/dev/null 2>&1 || true
         # Recount after every dpkg change, not only after the app's own runs.
         systemctl enable $P-check.path >/dev/null 2>&1 || true
         systemctl start $P-check.path >/dev/null 2>&1 || true

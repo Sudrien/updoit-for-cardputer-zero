@@ -1,11 +1,13 @@
 [Unit]
-Description=Updoit: daily check for apt package updates
+Description=Updoit: hourly recount of pending apt updates
 
 [Timer]
-# /run is cleared at boot, so check shortly after boot, then once a day.
-OnBootSec=10min
-OnUnitActiveSec=1d
-RandomizedDelaySec=10min
+# The check only reads the local apt lists (no network, no apt-get update), so it is
+# cheap: count right after boot, then every hour, which also picks up list refreshes
+# made by apt-daily.timer within the hour.
+OnBootSec=1min
+OnUnitActiveSec=1h
+RandomizedDelaySec=2min
 
 [Install]
 WantedBy=timers.target
