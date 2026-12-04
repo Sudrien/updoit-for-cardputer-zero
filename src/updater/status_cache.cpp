@@ -4,6 +4,8 @@
 
 #include "status_cache.h"
 
+#include <sys/stat.h>
+
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -57,14 +59,26 @@ StatusCache parse_status_cache(const std::string& text) {
     return cache;
 }
 
-StatusCache read_status_cache(const std::string& path) {
-    std::ifstream file(path);
-    if (!file) {
-        return {};
+int64_t file_mtime(const std::string& path) {
+    struct stat st {};
+    if (path.empty() || ::stat(path.c_str(), &st) != 0) {
+        return 0;
     }
-    std::ostringstream text;
-    text << file.rdbuf();
-    return parse_status_cache(text.str());
+    return static_cast<int64_t>(st.st_mtime);
+}
+
+StatusCache read_status_cache(const std::string& path, const std::string& update_stamp) {
+    StatusCache cache;
+    if (std::ifstream file(path); file) {
+        std::ostringstream text;
+        text << file.rdbuf();
+        cache = parse_status_cache(text.str());
+    }
+    const int64_t stamp = file_mtime(update_stamp);
+    if (stamp > cache.updated) {
+        cache.updated = stamp;
+    }
+    return cache;
 }
 
 } // namespace updater

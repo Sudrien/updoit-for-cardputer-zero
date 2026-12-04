@@ -9,6 +9,8 @@
 #include "store_apps.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <string>
 
 namespace {
@@ -91,6 +93,26 @@ void test_status_lines() {
 
     CHECK(!parse_status_line("Get:1 http://archive.ubuntu.com noble/main", s));
     CHECK(!parse_status_line("Setting up apt (2.8.4) ...", s));
+}
+
+void test_status_cache_stamp() {
+    const std::string dir = "/tmp/updoit_stamp_test";
+    std::system(("rm -rf " + dir + " && mkdir -p " + dir).c_str());
+    const std::string status = dir + "/status", stamp = dir + "/stamp";
+    { std::ofstream(status) << "checked=5\nupdated=1000\nupgradable=1\n"; }
+    // No stamp: the cached time stands.
+    CHECK(read_status_cache(status, stamp).updated == 1000);
+    // Older stamp: the cached time stands.
+    { std::ofstream(stamp) << ""; }
+    std::system(("touch -d @500 " + stamp).c_str());
+    CHECK(read_status_cache(status, stamp).updated == 1000);
+    // Newer stamp (apt update run outside Updoit) wins.
+    std::system(("touch -d @2000 " + stamp).c_str());
+    CHECK(read_status_cache(status, stamp).updated == 2000);
+    // No status file yet: still shows the stamp.
+    const auto none = read_status_cache(dir + "/missing", stamp);
+    CHECK(!none.valid && none.updated == 2000);
+    std::system(("rm -rf " + dir).c_str());
 }
 
 void test_status_cache() {
@@ -179,6 +201,7 @@ int main() {
     test_print_uris();
     test_status_lines();
     test_status_cache();
+    test_status_cache_stamp();
     test_format_bytes();
     test_store_apps();
     if (failures) {

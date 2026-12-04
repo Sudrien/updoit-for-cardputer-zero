@@ -18,6 +18,9 @@ set -u
 CONF=/etc/updoit-for-cardputer-zero/updoit.conf
 OUT=${UPDOIT_STATUS_FILE:-/var/lib/updoit-for-cardputer-zero/status}
 OUT_DIR=$(dirname "$OUT")
+# Touched by Debian's apt after every successful "apt update" (15update-stamp),
+# whether the app, apt-daily.timer or a shell ran it.
+UPDATE_STAMP=${UPDOIT_UPDATE_STAMP:-/var/lib/apt/periodic/update-success-stamp}
 
 # Launcher integration (overridable for testing).
 APPLAUNCH_DIR=${UPDOIT_APPLAUNCH_DIR:-/usr/share/APPLaunch}
@@ -106,6 +109,13 @@ if [ "$no_update" -eq 0 ]; then
     fi
     rm -f "$OUT.err.$$"
     [ -z "$error" ] && updated=$(date +%s)
+fi
+# Lists refreshed outside Updoit (apt-daily.timer, apt update in a shell) count too.
+stamp=$(stat -c %Y "$UPDATE_STAMP" 2>/dev/null || true)
+case "$stamp" in '' | *[!0-9]*) stamp=0 ;; esac
+case "$updated" in '' | *[!0-9]*) updated="" ;; esac
+if [ "$stamp" -gt "${updated:-0}" ]; then
+    updated=$stamp
 fi
 
 # Simulate each menu operation and count the packages it would touch.
