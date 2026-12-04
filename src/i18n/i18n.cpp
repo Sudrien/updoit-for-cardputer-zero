@@ -31,6 +31,9 @@ constexpr Entry kEntries[] = {
     {"Enter your sudo password", "请输入 sudo 密码", "sudo のパスワードを入力"},
     {"Wrong password, try again", "密码错误，请重试", "パスワードが違います"},
     {"Checking...", "正在验证...", "確認中..."},
+    {"SUDO", "SUDO", "SUDO"},
+    {"PASSWORD", "密码", "パスワード"},
+    {"password", "密码", "パスワード"},
     {"Kept in memory only, never saved.", "仅保存在内存中，不会写入磁盘。", "メモリ上にのみ保持し、保存しません。"},
 
     // No sudo
