@@ -48,6 +48,15 @@ uint64_t dir_bytes(const std::string& path) {
     return total;
 }
 
+// Single-quoted for sh; false if the text cannot be quoted that way.
+bool shell_quote(const std::string& text, std::string& out) {
+    if (text.find('\'') != std::string::npos) {
+        return false;
+    }
+    out = "'" + text + "'";
+    return true;
+}
+
 uint64_t free_bytes(const std::string& path) {
     struct statvfs st {};
     if (::statvfs(path.c_str(), &st) != 0) {
@@ -140,6 +149,7 @@ bool UpgradeJob::start(Operation op, const std::vector<std::string>& packages) {
         plan_ = Plan{};
         downloads_.clear();
         packages_ = packages;
+        release_failures_.clear();
     }
     if (operation_is_direct(op)) {
         worker_ = std::thread(&UpgradeJob::execute_worker, this, op);
@@ -223,6 +233,9 @@ std::vector<std::string> UpgradeJob::plan_lines() const {
     for (const auto& k : plan_.kept_back) {
         lines.push_back("= " + k + " (kept back)");
     }
+    for (const auto& f : release_failures_) {
+        lines.push_back("! " + f);
+    }
     return lines;
 }
 
@@ -254,7 +267,59 @@ void UpgradeJob::log(const std::string& line) {
     bump();
 }
 
+void UpgradeJob::plan_releases() {
+    set_phase(Phase::Planning);
+    const ReleaseCheck check =
+        check_release_updates(&cancel_, [this](const std::string& line) { log(line); });
+    if (check.cancelled) {
+        fail("cancelled");
+        return;
+    }
+    for (const auto& f : check.failures) {
+        log("failed: " + f);
+    }
+    if (check.updates.empty() && check.checked > 0 &&
+        check.failures.size() == static_cast<size_t>(check.checked)) {
+        fail("could not check GitHub releases (" + check.failures.front() + ")");
+        return;
+    }
+
+    Plan plan;
+    std::vector<DownloadItem> items;
+    for (const auto& u : check.updates) {
+        PlanAction action;
+        action.kind = PlanAction::Kind::Install;
+        action.package = u.package;
+        action.old_version = u.installed;
+        action.new_version = u.latest;
+        plan.actions.push_back(std::move(action));
+        items.push_back(u.file);
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    state_.upgrades = plan.upgrades();
+    state_.releases_checked = check.checked;
+    state_.releases_failed = static_cast<int>(check.failures.size());
+    state_.download_bytes = 0;
+    for (const auto& item : items) {
+        state_.download_bytes += item.size;
+    }
+    plan_ = std::move(plan);
+    downloads_ = std::move(items);
+    release_failures_ = check.failures;
+    state_.phase = plan_.empty() ? Phase::Done : Phase::AwaitingConfirm;
+    if (plan_.empty()) {
+        log_.push_back("Nothing to do.");
+    }
+    state_.can_cancel = false;
+    bump();
+}
+
 void UpgradeJob::plan_worker(Operation op) {
+    if (op == Operation::Releases) {
+        plan_releases();
+        return;
+    }
     set_phase(Phase::Planning);
     const std::string verb = operation_apt_verb(op);
 
@@ -429,7 +494,9 @@ void UpgradeJob::execute_worker(Operation op) {
 
     // 2. Move the verified files into apt's cache (same filesystem: a rename, no copy),
     //    so apt-get finds them and skips its own download.
-    if (!staged.empty()) {
+    //    GitHub release packages are not in any apt repository: apt installs them from
+    //    the staging directory by path instead (step 3).
+    if (!staged.empty() && op != Operation::Releases) {
         auto mv = std::vector<std::string>{"mv", "-f", "--"};
         mv.insert(mv.end(), staged.begin(), staged.end());
         mv.push_back(config_.apt_archives + "/");
@@ -467,6 +534,17 @@ void UpgradeJob::execute_worker(Operation op) {
                           "-o Dpkg::Options::=--force-confdef "
                           "-o Dpkg::Options::=--force-confold ";
     apt_cmd += verb;
+    if (op == Operation::Releases) {
+        // Absolute paths, so apt treats them as files rather than package names.
+        for (const auto& path : staged) {
+            std::string quoted;
+            if (path.empty() || path[0] != '/' || !shell_quote(path, quoted)) {
+                fail("unusable download path: " + path);
+                return;
+            }
+            apt_cmd += " " + quoted;
+        }
+    }
     {
         // Names were checked by valid_package_name() in start(): no shell metacharacters.
         std::lock_guard<std::mutex> lock(mutex_);
@@ -491,6 +569,14 @@ void UpgradeJob::execute_worker(Operation op) {
         const uint64_t cache_after = dir_bytes(config_.apt_archives) + dir_bytes(config_.download_dir);
         std::lock_guard<std::mutex> lock(mutex_);
         state_.freed_bytes = cache_before > cache_after ? cache_before - cache_after : 0;
+    }
+
+    if (op == Operation::Releases) {
+        // Installed now; the staged copies are only taking space.
+        for (const auto& path : staged) {
+            std::error_code rec;
+            fs::remove(path, rec);
+        }
     }
 
     // 4. Refresh the cached "updates available" count for the launcher/menu.

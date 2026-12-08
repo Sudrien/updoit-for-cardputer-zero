@@ -31,6 +31,16 @@
   if the store has never been opened, the registry is downloaded instead (global, then the CN
   mirror). Mark apps with Space, press Enter for the usual simulated-run preview, then confirm.
   Updoit itself and Essential packages are never listed.
+- **GitHub releases** (menu row 9, manual only): the launcher (`applaunch`) and the bundled
+  CardputerZero apps (Recorder, Files, Music, the Cap modules, ...) are published as GitHub
+  release assets, not in an apt repository, so `apt upgrade` never sees them; the launcher's
+  Settings > Software page updates them. This row runs the same check: one GitHub API request
+  per installed package (the launcher's `launcher-latest` release and its `.update-info`, and
+  `releases/latest` of each app repo), compared with `dpkg --compare-versions`. Newer
+  packages are shown on the confirm page, fetched with aria2c (SHA-256 checked when GitHub
+  publishes a digest) and installed with `apt-get install /path/to/file.deb`, so their
+  dependencies still come from apt. Unauthenticated GitHub API requests are limited to 60 an
+  hour per IP address. `updoit-cli releases --plan-only` runs the check over SSH.
 - **Badge on the launcher icon**: a green boxed 0 when there is nothing to install; a red badge with the number of pending `apt upgrade` updates (1+, 4+, 9+, 14+, then steps of 5 up to 99+); a yellow badge with the same steps when only `apt dist-upgrade` has packages (new or removed dependencies).
 - **sudo password** asked on launch (skipped when running as root or with passwordless sudo),
   kept in memory only and never written anywhere.

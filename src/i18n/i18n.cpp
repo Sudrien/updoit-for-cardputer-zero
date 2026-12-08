@@ -155,6 +155,15 @@ constexpr Entry kEntries[] = {
     {"Mark / unmark", "标记 / 取消", "選択 / 解除"},
     {"Remove marked (or this)", "删除已标记（或当前）", "選択分（または現在）を削除"},
     {"Reload list", "重新读取", "再読み込み"},
+
+    // GitHub releases row
+    {"GitHub releases", "GitHub 发布版", "GitHub リリース"},
+    {"launcher, apps", "启动器、应用", "ランチャー・アプリ"},
+    {"Checking releases", "正在检查发布版", "リリースを確認中"},
+    {"No CardputerZero release packages installed.", "未安装 CardputerZero 发布版软件包。",
+     "CardputerZero のリリースパッケージはインストールされていません。"},
+    {"%d checked, all up to date.", "已检查 %d 个，均为最新。", "%d 件確認、すべて最新です。"},
+    {"%d could not be checked.", "%d 个无法检查。", "%d 件は確認できませんでした。"},
 };
 
 constexpr int kUnset = -1;

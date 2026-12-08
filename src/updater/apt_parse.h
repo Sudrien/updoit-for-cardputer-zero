@@ -18,6 +18,7 @@ enum class Operation {
     Clean,       // apt-get clean (frees the package cache)
     Download,    // apt-get dist-upgrade --download-only (fetch now, install later)
     Remove,      // apt-get remove <packages> (store apps)
+    Releases,    // CardputerZero packages from GitHub releases: apt-get install ./<file>.deb
 };
 
 const char* operation_label(Operation op);

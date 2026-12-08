@@ -102,8 +102,8 @@ updater::JobConfig job_config() {
     return config;
 }
 
-// The last two rows (store apps, daily refresh) are not apt operations; menu_select
-// handles them.
+// The rows after these (store apps, daily refresh, GitHub releases) are handled in
+// menu_select.
 constexpr Operation kMenuOps[model::kMenuStoreApps] = {
     Operation::Refresh,
     Operation::Download,
@@ -129,7 +129,8 @@ BaseViewModel::BaseViewModel()
       menu_hint_subject_{reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
                          reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
                          reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
-                         reactive::StringSubject<24>(""), reactive::StringSubject<24>("")},
+                         reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
+                         reactive::StringSubject<24>("")},
       daily_label_subject_(""),
       confirm_summary_subject_(""),
       progress_title_subject_(""),
@@ -346,7 +347,7 @@ const char* BaseViewModel::menu_label(int index) {
     static const char* const kLabels[model::kMenuItemCount] = {
         "apt update",     "apt dist-upgrade -d", "apt upgrade",
         "apt dist-upgrade", "apt autoremove",    "apt clean",
-        "apt remove",       "Turn daily check on",
+        "apt remove",       "Turn daily check on", "GitHub releases",
     };
     return tr(kLabels[index]); // the apt commands are not in the table and stay as they are
 }
@@ -418,6 +419,7 @@ void BaseViewModel::refresh_updates_text() {
                                   : (cache.cache_bytes == 0 ? tr("empty")
                                                             : updater::format_bytes(cache.cache_bytes).c_str()));
     menu_hint_subject_[model::kMenuStoreApps].set(tr("store apps"));
+    menu_hint_subject_[model::kMenuReleases].set(tr("launcher, apps"));
     refresh_daily_row();
 }
 
@@ -439,7 +441,8 @@ void BaseViewModel::menu_select(int index) {
         open_apps();
         return;
     }
-    const auto op = kMenuOps[model_.menu_index()];
+    const auto op = model_.menu_index() == model::kMenuReleases ? Operation::Releases
+                                                                : kMenuOps[model_.menu_index()];
     return_to_apps_ = false;
     if (job_->start(op)) {
         begin_progress(op);
@@ -448,10 +451,12 @@ void BaseViewModel::menu_select(int index) {
 
 void BaseViewModel::begin_progress(Operation op) {
     // The first snapshot moves us on; show the progress page while planning.
-    progress_title_subject_.set(tr(op == Operation::Refresh ? "Refreshing lists"
-                                   : op == Operation::Clean ? "Cleaning caches"
-                                                            : "Checking"));
-    progress_detail_subject_.set(updater::operation_apt_verb(op));
+    progress_title_subject_.set(tr(op == Operation::Refresh    ? "Refreshing lists"
+                                   : op == Operation::Clean    ? "Cleaning caches"
+                                   : op == Operation::Releases ? "Checking releases"
+                                                               : "Checking"));
+    progress_detail_subject_.set(op == Operation::Releases ? "github.com/CardputerZero"
+                                                           : updater::operation_apt_verb(op));
     progress_value_subject_.set(0);
     log_line_subject_.set("");
     for (int i = 0; i < kFileSlots; ++i) {
@@ -611,7 +616,8 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
     // Network activity, shown as SYNC in the header like the Store: package
     // downloads, and apt-get update fetching the lists.
     syncing_subject_.set(s.phase == Phase::Downloading ||
-                         (s.phase == Phase::Installing && s.operation == Operation::Refresh));
+                         (s.phase == Phase::Installing && s.operation == Operation::Refresh) ||
+                         (s.phase == Phase::Planning && s.operation == Operation::Releases));
     if (!s.log_tail.empty()) {
         log_line_subject_.set(s.log_tail.back().c_str());
     }
@@ -621,7 +627,11 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
             break;
 
         case Phase::Planning:
-            progress_title_subject_.set(tr("Checking"));
+            progress_title_subject_.set(
+                tr(s.operation == Operation::Releases ? "Checking releases" : "Checking"));
+            if (s.operation == Operation::Releases && !s.log_tail.empty()) {
+                progress_detail_subject_.set(s.log_tail.back().c_str());
+            }
             break;
 
         case Phase::AwaitingConfirm: {
@@ -714,6 +724,16 @@ void BaseViewModel::publish_job(const updater::JobSnapshot& s) {
                                ? std::string(tr("Nothing to download."))
                                : i18n::format("%d packages cached. Run apt upgrade to install them.",
                                               static_cast<int>(s.downloaded_count));
+                }
+                else if (s.operation == Operation::Releases &&
+                         s.upgrades + s.new_installs + s.removals == 0) {
+                    text = s.releases_checked == 0
+                               ? std::string(tr("No CardputerZero release packages installed."))
+                               : i18n::format("%d checked, all up to date.", s.releases_checked);
+                    if (s.releases_failed) {
+                        text += "\n";
+                        text += i18n::format("%d could not be checked.", s.releases_failed);
+                    }
                 }
                 else if (s.operation == Operation::Clean) {
                     text = s.freed_bytes

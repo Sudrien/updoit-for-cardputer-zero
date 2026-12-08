@@ -17,11 +17,14 @@ enum class AppPage {
     Apps     = 5, // installed store apps, pick some to remove
 };
 
-constexpr int kMenuItemCount = 8;
+constexpr int kMenuItemCount = 9;
 // Opens the store-apps page (not an apt operation by itself).
 constexpr int kMenuStoreApps = 6;
-// Last row: switch APT's daily list refresh on/off (not an apt operation).
+// Switch APT's daily list refresh on/off (not an apt operation).
 constexpr int kMenuDailyRefresh = 7;
+// Last row: check CardputerZero's GitHub releases (launcher + bundled apps) and install
+// newer packages. Started by hand only.
+constexpr int kMenuReleases = 8;
 
 class BaseModel {
 public:

@@ -44,6 +44,8 @@ struct JobSnapshot {
     uint64_t download_bytes = 0;  // total size of files to fetch
     uint64_t freed_bytes = 0;     // Clean caches: space released
     int downloaded_count = 0;     // Download updates: packages fetched
+    int releases_checked = 0;     // GitHub releases: installed packages looked up
+    int releases_failed = 0;      // GitHub releases: lookups that failed
 
     DownloadProgress download;
 
@@ -92,6 +94,8 @@ public:
 private:
     void join();
     void plan_worker(Operation op);
+    // Operation::Releases planning: GitHub lookups instead of apt-get -s.
+    void plan_releases();
     void execute_worker(Operation op);
 
     bool run_privileged(const std::vector<std::string>& argv, bool track_status);
@@ -113,6 +117,7 @@ private:
     Plan plan_;
     std::vector<DownloadItem> downloads_;
     std::vector<std::string> packages_; // Operation::Remove arguments
+    std::vector<std::string> release_failures_; // shown under the plan
 };
 
 // Default staging directory: $XDG_CACHE_HOME/updoit/archives, ~/.cache/updoit/archives,

@@ -260,7 +260,7 @@ private:
         if (literal("null")) {
             return true;
         }
-        // Number: only skipped over, never needed.
+        // Number: kept as its text (release asset sizes are read from it).
         const size_t start = pos_;
         while (pos_ < s_.size() &&
                (std::isdigit(static_cast<unsigned char>(s_[pos_])) || s_[pos_] == '-' ||
@@ -268,6 +268,7 @@ private:
             ++pos_;
         }
         out.type = Json::Type::Number;
+        out.text = s_.substr(start, pos_ - start);
         return pos_ > start;
     }
 
@@ -340,15 +341,19 @@ std::string home_path(const char* env, const char* fallback_under_home) {
 
 constexpr size_t kMaxRegistryBytes = 16 * 1024 * 1024;
 
-bool fetch_registry(const std::string& url, const std::string& dir, std::string& body,
-                    const std::atomic<bool>* cancel, std::string& error) {
+// Downloads `url` into `dir`/`name` with aria2c (honouring apt's proxy) and returns the body.
+bool fetch_text(const std::string& url, const std::string& dir, const std::string& name,
+                const std::vector<std::string>& headers, size_t max_bytes, std::string& body,
+                const std::atomic<bool>* cancel, std::string& error) {
     std::error_code ec;
     fs::create_directories(dir, ec);
-    const std::string name = "store-registry.json";
     fs::remove(fs::path(dir) / name, ec);
     std::vector<std::string> argv = {"aria2c", "-q", "--allow-overwrite=true",
                                      "--auto-file-renaming=false", "--connect-timeout=15",
                                      "--timeout=30", "--max-tries=2", "-d", dir, "-o", name};
+    for (const auto& header : headers) {
+        argv.push_back("--header=" + header);
+    }
     const std::string proxy = apt_http_proxy();
     if (!proxy.empty()) {
         argv.push_back("--all-proxy=" + proxy);
@@ -360,13 +365,76 @@ bool fetch_registry(const std::string& url, const std::string& dir, std::string&
         error = "cancelled";
         return false;
     }
+    if (code == kExecFailed) {
+        error = "aria2c not found";
+        return false;
+    }
     if (code != 0) {
         error = "could not download " + url;
         return false;
     }
-    body = read_file((fs::path(dir) / name).string(), kMaxRegistryBytes);
+    body = read_file((fs::path(dir) / name).string(), max_bytes);
     fs::remove(fs::path(dir) / name, ec);
     return !body.empty();
+}
+
+bool fetch_registry(const std::string& url, const std::string& dir, std::string& body,
+                    const std::atomic<bool>* cancel, std::string& error) {
+    return fetch_text(url, dir, "store-registry.json", {}, kMaxRegistryBytes, body, cancel, error);
+}
+
+// Updoit's own cache directory for small downloads.
+std::string updoit_cache_dir() {
+    std::string dir = home_path("XDG_CACHE_HOME", "/.cache");
+    return dir.empty() ? "/tmp/updoit" : dir + "/updoit";
+}
+
+// Characters allowed in a staged file name; nothing a shell or apt would read specially.
+bool safe_file_name(const std::string& name) {
+    if (name.empty() || name.size() > 200 || name[0] == '.' || name[0] == '-') {
+        return false;
+    }
+    for (unsigned char c : name) {
+        if (!(std::isalnum(c) || c == '.' || c == '_' || c == '+' || c == '~' || c == '-')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A Debian version as published in an asset name (epoch allowed).
+bool safe_version(const std::string& v) {
+    if (v.empty() || v.size() > 128 || !std::isdigit(static_cast<unsigned char>(v[0]))) {
+        return false;
+    }
+    for (unsigned char c : v) {
+        if (!(std::isalnum(c) || c == '.' || c == '+' || c == '~' || c == '-' || c == ':' ||
+              c == '_')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool is_sha256(const std::string& hex) {
+    if (hex.size() != 64) {
+        return false;
+    }
+    for (unsigned char c : hex) {
+        if (!std::isxdigit(c)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+constexpr size_t kMaxReleaseBytes = 4 * 1024 * 1024;
+constexpr const char* kGithubDownloadPrefix = "https://github.com/CardputerZero/";
+
+const std::vector<std::string>& github_api_headers() {
+    static const std::vector<std::string> kHeaders = {"Accept: application/vnd.github+json",
+                                                      "X-GitHub-Api-Version: 2022-11-28"};
+    return kHeaders;
 }
 
 } // namespace
@@ -494,8 +562,7 @@ StoreAppList list_store_apps(const std::atomic<bool>* cancel) {
 
     // 2. Nothing cached (the store was never opened): fetch the registry.
     if (catalog.empty()) {
-        std::string dir = home_path("XDG_CACHE_HOME", "/.cache");
-        dir = dir.empty() ? "/tmp/updoit" : dir + "/updoit";
+        const std::string dir = updoit_cache_dir();
         std::string last_error;
         for (const char* url : {kStoreRegistryUrl, kStoreRegistryUrlCn}) {
             std::string body;
@@ -524,6 +591,303 @@ StoreAppList list_store_apps(const std::atomic<bool>* cancel) {
     }
     result.apps = match_installed_store_apps(catalog, dpkg);
     result.ok = true;
+    return result;
+}
+
+// ---------------------------------------------------------------------------- GitHub releases
+
+const std::vector<ReleaseSpec>& release_specs() {
+    // Same list as the launcher's Settings > Software page
+    // (CardputerZero/launcher, settings_software_model.cpp).
+    static const std::vector<ReleaseSpec> kSpecs = {
+        {"m5cardputerzero-recorder", "Recorder", "m5cardputerzero-recorder_"},
+        {"m5cardputerzero-compass", "Compass", "m5cardputerzero-compass_"},
+        {"camera", "CameraApp", "Camera_"},
+        {"factorytest", "FactoryTest", "FactoryTest_"},
+        {"m5cardputerzero-files", "Files", "m5cardputerzero-files_"},
+        {"m5cardputerzero-music", "Music", "m5cardputerzero-music_"},
+        {"m5cardputerzero-ir-chat", "IR-Chat", "m5cardputerzero-ir-chat_"},
+        {"m5cardputerzero-piano", "Piano", "m5cardputerzero-piano_"},
+        {"m5cardputerzero-ir-remote", "IR-Remote", "m5cardputerzero-ir-remote_"},
+        {"m5cardputerzero-cap-cc1101-subg-chat", "Cap-CC1101-SubG-Chat",
+         "m5cardputerzero-cap-cc1101-subg-chat_"},
+        {"m5cardputerzero-cap-cc1101-nfc", "Cap-CC1101-NFC", "m5cardputerzero-cap-cc1101-nfc_"},
+        {"m5cardputerzero-cap-lora-1262", "Cap-LoRa-1262", "m5cardputerzero-cap-lora-1262_"},
+        {"m5cardputerzero-cap-lora-1262-gps", "Cap-LoRa-1262-GPS",
+         "m5cardputerzero-cap-lora-1262-gps_"},
+        {"m5cardputerzero-keyboard-guide", "Keyboard-Guide", "m5cardputerzero-keyboard-guide_"},
+    };
+    return kSpecs;
+}
+
+bool parse_release_assets(const std::string& json, std::vector<ReleaseAsset>& out) {
+    Json root;
+    if (!JsonReader(json).document(root) || root.type != Json::Type::Object) {
+        return false;
+    }
+    const Json* assets = root.get("assets");
+    if (!assets || assets->type != Json::Type::Array) {
+        return false;
+    }
+    out.clear();
+    for (const auto& a : assets->items) {
+        if (a.type != Json::Type::Object) {
+            continue;
+        }
+        ReleaseAsset asset;
+        asset.name = a.str("name");
+        asset.url = a.str("browser_download_url");
+        if (const Json* size = a.get("size"); size && size->type == Json::Type::Number) {
+            asset.size = std::strtoull(size->text.c_str(), nullptr, 10);
+        }
+        const std::string digest = a.str("digest");
+        if (digest.rfind("sha256:", 0) == 0 && is_sha256(digest.substr(7))) {
+            asset.sha256 = digest.substr(7);
+        }
+        if (!asset.name.empty() && !asset.url.empty()) {
+            out.push_back(std::move(asset));
+        }
+    }
+    return true;
+}
+
+std::string release_asset_version(const std::string& name, const std::string& prefix,
+                                  const std::string& suffix) {
+    if (name.size() <= prefix.size() + suffix.size() || name.rfind(prefix, 0) != 0 ||
+        name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0) {
+        return {};
+    }
+    std::string version = name.substr(prefix.size(), name.size() - prefix.size() - suffix.size());
+    return safe_version(version) ? version : std::string();
+}
+
+std::string parse_launcher_update_info(const std::string& text) {
+    std::istringstream in(text);
+    std::string line;
+    std::string version;
+    std::string package_version;
+    bool format = false;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        const auto eq = line.find('=');
+        if (eq == std::string::npos) {
+            continue;
+        }
+        const std::string key = line.substr(0, eq);
+        const std::string value = line.substr(eq + 1);
+        if (key == "format") {
+            format = value == "1";
+        }
+        else if (key == "version") {
+            version = value;
+        }
+        else if (key == "package_version") {
+            package_version = value;
+        }
+    }
+    const std::string& v = package_version.empty() ? version : package_version;
+    return format && safe_version(v) ? v : std::string();
+}
+
+namespace {
+
+// Installed version of each package, from one dpkg-query call; absent = not installed.
+std::map<std::string, std::string> installed_versions(const std::vector<std::string>& packages,
+                                                      const std::atomic<bool>* cancel) {
+    std::vector<std::string> argv = {"dpkg-query", "-W", "-f",
+                                     "${db:Status-Abbrev}\\t${Package}\\t${Version}\\n"};
+    argv.insert(argv.end(), packages.begin(), packages.end());
+    std::string output;
+    run_capture(argv, output, cancel); // exits 1 when some package is unknown; output still valid
+    std::map<std::string, std::string> found;
+    std::istringstream in(output);
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream fields(line);
+        std::string status;
+        std::string package;
+        std::string version;
+        if (!std::getline(fields, status, '\t') || !std::getline(fields, package, '\t') ||
+            !std::getline(fields, version)) {
+            continue;
+        }
+        if (status.size() >= 2 && status[0] == 'i' && status[1] == 'i' && !version.empty()) {
+            found[package] = version;
+        }
+    }
+    return found;
+}
+
+bool version_newer(const std::string& latest, const std::string& installed) {
+    std::string ignored;
+    return run_capture({"dpkg", "--compare-versions", latest, "gt", installed}, ignored) == 0;
+}
+
+// "<package>_<version>_arm64.deb", with the epoch colon escaped the way apt does it.
+std::string staged_name(const std::string& package, const std::string& version) {
+    std::string v;
+    for (char c : version) {
+        v += c == ':' ? std::string("%3a") : std::string(1, c);
+    }
+    return package + "_" + v + "_arm64.deb";
+}
+
+// Fills `update.file` from a release asset; false if the asset is unusable.
+bool make_download(const ReleaseAsset& asset, ReleaseUpdate& update, std::string& error) {
+    if (asset.url.rfind(kGithubDownloadPrefix, 0) != 0) {
+        error = update.package + ": unexpected download URL";
+        return false;
+    }
+    if (asset.size == 0) {
+        error = update.package + ": release asset has no size";
+        return false;
+    }
+    update.file.uri = asset.url;
+    update.file.size = asset.size;
+    update.file.filename = staged_name(update.package, update.latest);
+    if (!safe_file_name(update.file.filename)) {
+        error = update.package + ": unusable file name";
+        return false;
+    }
+    if (!asset.sha256.empty()) {
+        update.file.hash_type = "SHA256";
+        update.file.hash = asset.sha256;
+    }
+    return true;
+}
+
+} // namespace
+
+ReleaseCheck check_release_updates(const std::atomic<bool>* cancel,
+                                   const std::function<void(const std::string&)>& on_log) {
+    ReleaseCheck result;
+    const std::string dir = updoit_cache_dir();
+    const auto log = [&](const std::string& line) {
+        if (on_log) {
+            on_log(line);
+        }
+    };
+    const auto cancelled = [&] { return cancel && *cancel; };
+
+    std::vector<std::string> packages = {kLauncherPackage};
+    for (const auto& spec : release_specs()) {
+        packages.push_back(spec.package);
+    }
+    const auto installed = installed_versions(packages, cancel);
+
+    // 1. The launcher: a rolling "launcher-latest" release whose .update-info names the version.
+    if (const auto it = installed.find(kLauncherPackage); it != installed.end() && !cancelled()) {
+        ++result.checked;
+        log(std::string("checking ") + kLauncherPackage);
+        std::string json;
+        std::string error;
+        std::vector<ReleaseAsset> assets;
+        if (!fetch_text(kLauncherReleaseApi, dir, "release-launcher.json", github_api_headers(),
+                        kMaxReleaseBytes, json, cancel, error) ||
+            !parse_release_assets(json, assets)) {
+            result.failures.push_back(std::string(kLauncherPackage) + ": " +
+                                      (error.empty() ? "bad release data" : error));
+        }
+        else {
+            const ReleaseAsset* deb = nullptr;
+            const ReleaseAsset* info = nullptr;
+            const ReleaseAsset* sum = nullptr;
+            for (const auto& a : assets) {
+                if (a.name == kLauncherAsset) deb = &a;
+                else if (a.name == std::string(kLauncherAsset) + ".update-info") info = &a;
+                else if (a.name == std::string(kLauncherAsset) + ".sha256") sum = &a;
+            }
+            std::string text;
+            std::string latest;
+            if (!deb || !info) {
+                result.failures.push_back(std::string(kLauncherPackage) + ": release has no package");
+            }
+            else if (info->url.rfind(kGithubDownloadPrefix, 0) != 0 ||
+                     !fetch_text(info->url, dir, "launcher.update-info", {}, 4096, text, cancel,
+                                 error) ||
+                     (latest = parse_launcher_update_info(text)).empty()) {
+                result.failures.push_back(std::string(kLauncherPackage) + ": " +
+                                          (error.empty() ? "bad update-info" : error));
+            }
+            else if (version_newer(latest, it->second)) {
+                ReleaseUpdate update;
+                update.package = kLauncherPackage;
+                update.installed = it->second;
+                update.latest = latest;
+                ReleaseAsset asset = *deb;
+                if (asset.sha256.empty() && sum && sum->url.rfind(kGithubDownloadPrefix, 0) == 0) {
+                    std::string line;
+                    std::string sum_error;
+                    if (fetch_text(sum->url, dir, "launcher.sha256", {}, 4096, line, cancel,
+                                   sum_error) &&
+                        is_sha256(line.substr(0, 64))) {
+                        asset.sha256 = line.substr(0, 64);
+                    }
+                }
+                if (make_download(asset, update, error)) {
+                    result.updates.push_back(std::move(update));
+                }
+                else {
+                    result.failures.push_back(error);
+                }
+            }
+        }
+    }
+
+    // 2. The bundled apps: the latest release of each repo carries
+    //    <prefix><version>_m5stack1_arm64.deb.
+    for (const auto& spec : release_specs()) {
+        if (cancelled()) {
+            break;
+        }
+        const auto it = installed.find(spec.package);
+        if (it == installed.end()) {
+            continue; // not installed: nothing to update
+        }
+        ++result.checked;
+        log(std::string("checking ") + spec.package);
+        const std::string url =
+            std::string("https://api.github.com/repos/CardputerZero/") + spec.repo + "/releases/latest";
+        std::string json;
+        std::string error;
+        std::vector<ReleaseAsset> assets;
+        if (!fetch_text(url, dir, std::string("release-") + spec.package + ".json",
+                        github_api_headers(), kMaxReleaseBytes, json, cancel, error) ||
+            !parse_release_assets(json, assets)) {
+            result.failures.push_back(std::string(spec.package) + ": " +
+                                      (error.empty() ? "bad release data" : error));
+            continue;
+        }
+        const ReleaseAsset* match = nullptr;
+        std::string latest;
+        for (const auto& a : assets) {
+            latest = release_asset_version(a.name, spec.asset_prefix, kReleaseAssetSuffix);
+            if (!latest.empty()) {
+                match = &a;
+                break;
+            }
+        }
+        if (!match) {
+            result.failures.push_back(std::string(spec.package) + ": no package in latest release");
+            continue;
+        }
+        if (!version_newer(latest, it->second)) {
+            continue;
+        }
+        ReleaseUpdate update;
+        update.package = spec.package;
+        update.installed = it->second;
+        update.latest = latest;
+        if (make_download(*match, update, error)) {
+            result.updates.push_back(std::move(update));
+        }
+        else {
+            result.failures.push_back(error);
+        }
+    }
+    result.cancelled = cancelled();
     return result;
 }
 

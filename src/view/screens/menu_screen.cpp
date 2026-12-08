@@ -42,7 +42,7 @@ void MenuScreen::build_content(lv_obj_t* content) {
     reactive::bind_label_text(status, view_model().updates_text_subject());
     style::accent(status, dark, style::Accent::Part::Text, style::Accent::Tone::Muted);
 
-    // Rows live in a scrolling list: eight rows do not fit the content area at once.
+    // Rows live in a scrolling list: nine rows do not fit the content area at once.
     constexpr int kRowHeight = 18;
     constexpr int kVisibleRows = 6;
     auto* list = style::box(column);

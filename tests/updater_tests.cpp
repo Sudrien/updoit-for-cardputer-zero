@@ -196,7 +196,50 @@ void test_store_apps() {
     CHECK(!updater::valid_package_name("-dash"));
 }
 
+void test_releases() {
+    // GitHub REST release: name, browser_download_url, size (a number), digest.
+    const std::string release = R"({"tag_name": "v0.1.9", "assets": [
+        {"name": "m5cardputerzero-recorder_0.1.9_m5stack1_arm64.deb", "size": 123456,
+         "browser_download_url": "https://github.com/CardputerZero/Recorder/releases/download/v0.1.9/m5cardputerzero-recorder_0.1.9_m5stack1_arm64.deb",
+         "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+        {"name": "notes.txt", "size": 1e3, "browser_download_url": "https://github.com/x", "digest": null},
+        {"name": "no-url"}
+    ]})";
+    std::vector<updater::ReleaseAsset> assets;
+    CHECK(updater::parse_release_assets(release, assets));
+    CHECK(assets.size() == 2);
+    if (assets.size() == 2) {
+        CHECK(assets[0].size == 123456);
+        CHECK(assets[0].sha256.size() == 64);
+        CHECK(assets[1].sha256.empty());
+    }
+    CHECK(!updater::parse_release_assets("{\"message\": \"API rate limit exceeded\"}", assets));
+    CHECK(!updater::parse_release_assets("not json", assets));
+
+    CHECK(updater::release_asset_version("m5cardputerzero-recorder_0.1.9_m5stack1_arm64.deb",
+                                         "m5cardputerzero-recorder_",
+                                         updater::kReleaseAssetSuffix) == "0.1.9");
+    CHECK(updater::release_asset_version("Camera_1.2.0_m5stack1_arm64.deb", "Camera_",
+                                         updater::kReleaseAssetSuffix) == "1.2.0");
+    CHECK(updater::release_asset_version("Camera__m5stack1_arm64.deb", "Camera_",
+                                         updater::kReleaseAssetSuffix).empty());
+    CHECK(updater::release_asset_version("Camera_1;reboot_m5stack1_arm64.deb", "Camera_",
+                                         updater::kReleaseAssetSuffix).empty());
+    CHECK(updater::release_asset_version("Other_1.0_m5stack1_arm64.deb", "Camera_",
+                                         updater::kReleaseAssetSuffix).empty());
+
+    CHECK(updater::parse_launcher_update_info(
+              "format=1\r\nversion=1.4.0\r\npackage_version=1.4.0-1\r\ncommit=abcdef1\r\n") ==
+          "1.4.0-1");
+    CHECK(updater::parse_launcher_update_info("format=1\nversion=1.4.0\n") == "1.4.0");
+    CHECK(updater::parse_launcher_update_info("version=1.4.0\n").empty());
+    CHECK(updater::parse_launcher_update_info("format=1\nversion=$(reboot)\n").empty());
+    CHECK(updater::operation_downloads(updater::Operation::Releases));
+    CHECK(!updater::operation_is_direct(updater::Operation::Releases));
+}
+
 int main() {
+    test_releases();
     test_simulation();
     test_print_uris();
     test_status_lines();
