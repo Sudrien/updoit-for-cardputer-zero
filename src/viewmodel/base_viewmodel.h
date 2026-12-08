@@ -92,8 +92,9 @@ public:
     // ---- store apps page ----
     struct AppRow {
         std::string title;
-        std::string detail; // installed size
+        std::string detail; // installed size, or "old > new" when an update is available
         bool marked = false;
+        bool update = false;
     };
     lv_subject_t* apps_status_subject();
     lv_subject_t* apps_index_subject();
@@ -105,6 +106,9 @@ public:
     void apps_reload();
     // Plans `apt-get remove` for the marked apps, or the selected one if none is marked.
     void apps_remove();
+    // Downloads and installs the catalog version of the marked apps that have one, or of
+    // the selected app if none of the marked ones does.
+    void apps_update();
 
     // Esc on any page: cancel / back / quit, depending on where we are.
     void back();

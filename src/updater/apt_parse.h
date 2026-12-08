@@ -19,6 +19,7 @@ enum class Operation {
     Download,    // apt-get dist-upgrade --download-only (fetch now, install later)
     Remove,      // apt-get remove <packages> (store apps)
     Releases,    // CardputerZero packages from GitHub releases: apt-get install ./<file>.deb
+    StoreUpdate, // newer store app versions from the store catalog, installed the same way
 };
 
 const char* operation_label(Operation op);
@@ -26,6 +27,8 @@ const char* operation_apt_verb(Operation op);
 bool operation_downloads(Operation op);
 // True for operations that skip the plan/confirm step and run straight away.
 bool operation_is_direct(Operation op);
+// True for operations that install downloaded .deb files by path (not from apt's lists).
+bool operation_installs_files(Operation op);
 
 // ---- `apt-get -s <verb>` -------------------------------------------------------------
 

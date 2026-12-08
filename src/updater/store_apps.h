@@ -22,6 +22,20 @@ struct StoreApp {
     std::string title;      // store title, or the package name when the store has none
     std::string version;    // installed version
     uint64_t installed_kb = 0;
+    bool fully_installed = false; // dpkg status "ii"
+    // Set when the catalog has a newer version than the installed one.
+    std::string latest;
+    DownloadItem update_file;
+    bool has_update() const { return !latest.empty(); }
+};
+
+// What the store catalog says about one package.
+struct StoreCatalogEntry {
+    std::string title;
+    std::string version; // leading "v" stripped
+    std::string url;     // download.url
+    std::string md5;     // download.md5 (or md5sum)
+    bool approved = false; // review status; the AppStore only installs approved apps
 };
 
 struct StoreAppList {
@@ -29,6 +43,7 @@ struct StoreAppList {
     std::vector<StoreApp> apps; // sorted by title
     std::string source;         // where the store catalog came from (file path or URL)
     std::string error;
+    int updates = 0;            // apps with has_update()
 };
 
 // Store catalogs. The AppStore keeps a copy of each registry it has synced in its cache
@@ -48,6 +63,14 @@ bool valid_package_name(const std::string& name);
 // Returns false if the text is not JSON or holds no catalog.
 bool parse_store_registry(const std::string& json, std::map<std::string, std::string>& out);
 
+// package -> catalog entry, same documents as parse_store_registry().
+bool parse_store_catalog(const std::string& json, std::map<std::string, StoreCatalogEntry>& out);
+
+// The download for updating `package` to `entry`'s version, or false when the entry
+// cannot be installed (not approved, no https URL, no md5, odd version).
+bool store_update_file(const std::string& package, const StoreCatalogEntry& entry,
+                       DownloadItem& file);
+
 // Installed store apps, from `dpkg-query -W -f` output in kDpkgQueryFormat.
 // Essential and protected packages are left out.
 std::vector<StoreApp> match_installed_store_apps(const std::map<std::string, std::string>& catalog,
@@ -57,7 +80,8 @@ extern const char* const kDpkgQueryFormat;
 // The AppStore's registry cache files (registry-*.json), newest first.
 std::vector<std::string> store_registry_cache_files();
 
-// Cached catalog first, then the network. Blocks; run it off the UI thread.
+// Cached catalog first, then the network; fills in available updates (needs dpkg).
+// Blocks; run it off the UI thread.
 StoreAppList list_store_apps(const std::atomic<bool>* cancel);
 
 // ---- CardputerZero packages published as GitHub release assets ------------------------

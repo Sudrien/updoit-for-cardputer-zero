@@ -277,7 +277,7 @@ private:
 };
 
 // Adds the apps of one catalog object ({"apps": [...]}); returns false if it has none.
-bool add_catalog(const Json& catalog, std::map<std::string, std::string>& out) {
+bool add_catalog(const Json& catalog, std::map<std::string, StoreCatalogEntry>& out) {
     const Json* apps = catalog.get("apps");
     if (!apps || apps->type != Json::Type::Array) {
         return false;
@@ -287,8 +287,9 @@ bool add_catalog(const Json& catalog, std::map<std::string, std::string>& out) {
             continue;
         }
         // Same lookup order as the AppStore: download.package, package, deb_package.
+        const Json* download = app.get("download");
         std::string package;
-        if (const Json* download = app.get("download")) {
+        if (download) {
             package = download->str("package");
         }
         if (package.empty()) {
@@ -300,10 +301,40 @@ bool add_catalog(const Json& catalog, std::map<std::string, std::string>& out) {
         if (!valid_package_name(package)) {
             continue;
         }
-        std::string title = app.str("title");
         auto& slot = out[package];
-        if (slot.empty()) {
-            slot = title.empty() ? package : title;
+        if (!slot.title.empty()) {
+            continue; // first catalog wins, as in the AppStore's merged list
+        }
+        const std::string title = app.str("title");
+        slot.title = title.empty() ? package : title;
+        slot.version = app.str("version");
+        // The AppStore strips a leading "v" before comparing.
+        if (!slot.version.empty() && (slot.version[0] == 'v' || slot.version[0] == 'V')) {
+            slot.version.erase(0, 1);
+        }
+        std::string review = app.str("review_status");
+        if (const Json* r = app.get("review"); review.empty() && r) {
+            review = r->str("status");
+        }
+        slot.approved = review == "approved";
+        if (download) {
+            slot.url = download->str("url");
+            slot.md5 = download->str("md5");
+            if (slot.md5.empty()) {
+                slot.md5 = download->str("md5sum");
+            }
+        }
+    }
+    return true;
+}
+
+bool is_md5(const std::string& hex) {
+    if (hex.size() != 32) {
+        return false;
+    }
+    for (unsigned char c : hex) {
+        if (!std::isxdigit(c)) {
+            return false;
         }
     }
     return true;
@@ -437,6 +468,20 @@ const std::vector<std::string>& github_api_headers() {
     return kHeaders;
 }
 
+bool version_newer(const std::string& latest, const std::string& installed) {
+    std::string ignored;
+    return run_capture({"dpkg", "--compare-versions", latest, "gt", installed}, ignored) == 0;
+}
+
+// "<package>_<version>_arm64.deb", with the epoch colon escaped the way apt does it.
+std::string staged_name(const std::string& package, const std::string& version) {
+    std::string v;
+    for (char c : version) {
+        v += c == ':' ? std::string("%3a") : std::string(1, c);
+    }
+    return package + "_" + v + "_arm64.deb";
+}
+
 } // namespace
 
 const char* const kDpkgQueryFormat =
@@ -465,7 +510,7 @@ bool valid_package_name(const std::string& name) {
     return true;
 }
 
-bool parse_store_registry(const std::string& json, std::map<std::string, std::string>& out) {
+bool parse_store_catalog(const std::string& json, std::map<std::string, StoreCatalogEntry>& out) {
     Json root;
     if (!JsonReader(json).document(root) || root.type != Json::Type::Object) {
         return false;
@@ -478,6 +523,40 @@ bool parse_store_registry(const std::string& json, std::map<std::string, std::st
         }
     }
     return found;
+}
+
+bool parse_store_registry(const std::string& json, std::map<std::string, std::string>& out) {
+    std::map<std::string, StoreCatalogEntry> catalog;
+    if (!parse_store_catalog(json, catalog)) {
+        return false;
+    }
+    for (const auto& entry : catalog) {
+        auto& slot = out[entry.first];
+        if (slot.empty()) {
+            slot = entry.second.title;
+        }
+    }
+    return true;
+}
+
+bool store_update_file(const std::string& package, const StoreCatalogEntry& entry,
+                       DownloadItem& file) {
+    if (!entry.approved || entry.url.rfind("https://", 0) != 0 || !is_md5(entry.md5) ||
+        !safe_version(entry.version)) {
+        return false;
+    }
+    for (unsigned char c : entry.url) {
+        if (c <= ' ' || c == '"' || c == '\'' || c == '\\' || c >= 0x7f) {
+            return false; // goes into aria2's input file, one URL per line
+        }
+    }
+    file = DownloadItem{};
+    file.uri = entry.url;
+    file.size = 0; // the catalog's size is a display string ("42K"); md5 is what counts
+    file.filename = staged_name(package, entry.version);
+    file.hash_type = "MD5";
+    file.hash = entry.md5;
+    return safe_file_name(file.filename);
 }
 
 std::vector<StoreApp> match_installed_store_apps(const std::map<std::string, std::string>& catalog,
@@ -511,6 +590,7 @@ std::vector<StoreApp> match_installed_store_apps(const std::map<std::string, std
         }
         StoreApp app;
         app.package = package;
+        app.fully_installed = status[0] == 'i' && status[1] == 'i';
         app.title = it->second;
         app.version = f[2];
         app.installed_kb = std::strtoull(f[3].c_str(), nullptr, 10);
@@ -551,11 +631,11 @@ std::vector<std::string> store_registry_cache_files() {
 
 StoreAppList list_store_apps(const std::atomic<bool>* cancel) {
     StoreAppList result;
-    std::map<std::string, std::string> catalog;
+    std::map<std::string, StoreCatalogEntry> catalog;
 
     // 1. Every registry the AppStore has cached (global and/or CN).
     for (const auto& path : store_registry_cache_files()) {
-        if (parse_store_registry(read_file(path, kMaxRegistryBytes), catalog) && result.source.empty()) {
+        if (parse_store_catalog(read_file(path, kMaxRegistryBytes), catalog) && result.source.empty()) {
             result.source = path;
         }
     }
@@ -567,7 +647,7 @@ StoreAppList list_store_apps(const std::atomic<bool>* cancel) {
         for (const char* url : {kStoreRegistryUrl, kStoreRegistryUrlCn}) {
             std::string body;
             std::string error;
-            if (fetch_registry(url, dir, body, cancel, error) && parse_store_registry(body, catalog)) {
+            if (fetch_registry(url, dir, body, cancel, error) && parse_store_catalog(body, catalog)) {
                 result.source = url;
                 break;
             }
@@ -589,7 +669,28 @@ StoreAppList list_store_apps(const std::atomic<bool>* cancel) {
         result.error = code == kCancelled ? "cancelled" : "dpkg-query failed";
         return result;
     }
-    result.apps = match_installed_store_apps(catalog, dpkg);
+    std::map<std::string, std::string> titles;
+    for (const auto& entry : catalog) {
+        titles[entry.first] = entry.second.title;
+    }
+    result.apps = match_installed_store_apps(titles, dpkg);
+
+    // Updates: a catalog version newer than the installed one (dpkg's ordering, so a
+    // catalog that lags behind never offers a downgrade, unlike the AppStore's "differs").
+    for (auto& app : result.apps) {
+        if (cancel && *cancel) {
+            result.error = "cancelled";
+            return result;
+        }
+        const auto& entry = catalog.at(app.package);
+        if (!app.fully_installed || app.version.empty() || !version_newer(entry.version, app.version)) {
+            continue;
+        }
+        if (store_update_file(app.package, entry, app.update_file)) {
+            app.latest = entry.version;
+            ++result.updates;
+        }
+    }
     result.ok = true;
     return result;
 }
@@ -718,20 +819,6 @@ std::map<std::string, std::string> installed_versions(const std::vector<std::str
         }
     }
     return found;
-}
-
-bool version_newer(const std::string& latest, const std::string& installed) {
-    std::string ignored;
-    return run_capture({"dpkg", "--compare-versions", latest, "gt", installed}, ignored) == 0;
-}
-
-// "<package>_<version>_arm64.deb", with the epoch colon escaped the way apt does it.
-std::string staged_name(const std::string& package, const std::string& version) {
-    std::string v;
-    for (char c : version) {
-        v += c == ':' ? std::string("%3a") : std::string(1, c);
-    }
-    return package + "_" + v + "_arm64.deb";
 }
 
 // Fills `update.file` from a release asset; false if the asset is unusable.

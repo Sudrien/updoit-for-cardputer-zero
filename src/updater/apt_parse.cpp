@@ -75,6 +75,8 @@ const char* operation_label(Operation op) {
             return "Remove apps";
         case Operation::Releases:
             return "GitHub releases";
+        case Operation::StoreUpdate:
+            return "Update store apps";
     }
     return "";
 }
@@ -96,6 +98,7 @@ const char* operation_apt_verb(Operation op) {
         case Operation::Remove:
             return "remove"; // followed by the package names
         case Operation::Releases:
+        case Operation::StoreUpdate:
             return "install"; // followed by the downloaded .deb paths
     }
     return "";
@@ -103,7 +106,11 @@ const char* operation_apt_verb(Operation op) {
 
 bool operation_downloads(Operation op) {
     return op == Operation::Upgrade || op == Operation::FullUpgrade || op == Operation::Download ||
-           op == Operation::Releases;
+           op == Operation::Releases || op == Operation::StoreUpdate;
+}
+
+bool operation_installs_files(Operation op) {
+    return op == Operation::Releases || op == Operation::StoreUpdate;
 }
 
 bool operation_is_direct(Operation op) {

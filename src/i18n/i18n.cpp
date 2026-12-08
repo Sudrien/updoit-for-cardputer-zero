@@ -153,7 +153,10 @@ constexpr Entry kEntries[] = {
     {"Remove", "删除", "削除"},
     {"APPS", "应用", "アプリ"},
     {"Mark / unmark", "标记 / 取消", "選択 / 解除"},
-    {"Remove marked (or this)", "删除已标记（或当前）", "選択分（または現在）を削除"},
+    {"Remove / update marked", "删除 / 更新已标记", "選択分を削除 / 更新"},
+    {"Update", "更新", "更新"},
+    {", %d update", "，%d 个可更新", "、更新 %d 件"},
+    {", %d updates", "，%d 个可更新", "、更新 %d 件"},
     {"Reload list", "重新读取", "再読み込み"},
 
     // GitHub releases row

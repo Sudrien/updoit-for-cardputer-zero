@@ -38,9 +38,12 @@ bool path_exists(const fs::path& path) {
     return fs::exists(path, ec);
 }
 
-// Complete = expected size reached and aria2's ".aria2" control file is gone.
+// Complete = expected size reached and aria2's ".aria2" control file is gone. Size 0 means
+// unknown (store catalog downloads, checked by hash instead): any non-empty finished file.
 bool is_complete(const fs::path& path, uint64_t size) {
-    return file_size_or_zero(path) == size && !path_exists(fs::path(path.string() + ".aria2"));
+    const uint64_t have = file_size_or_zero(path);
+    return (size == 0 ? have > 0 : have == size) &&
+           !path_exists(fs::path(path.string() + ".aria2"));
 }
 
 } // namespace
@@ -89,7 +92,9 @@ bool Downloader::run(const std::vector<DownloadItem>& items,
     std::vector<const DownloadItem*> pending;
     for (const auto& item : items) {
         files_.push_back((dir / item.filename).string());
-        if (!is_complete(dir / item.filename, item.size)) {
+        // Unknown size: always hand it to aria2, which checks a finished file against its
+        // checksum (--check-integrity) instead of trusting it.
+        if (item.size == 0 || !is_complete(dir / item.filename, item.size)) {
             pending.push_back(&item);
         }
     }

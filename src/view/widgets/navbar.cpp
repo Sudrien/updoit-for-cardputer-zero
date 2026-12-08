@@ -26,7 +26,7 @@ Hints hints_for(model::AppPage page, bool can_cancel) {
         case model::AppPage::Password:
             return {{{"esc", "Quit"}, {"enter", "Unlock"}, {nullptr, nullptr}}};
         case model::AppPage::Menu:
-            return {{{"esc", "Quit"}, {"up/dn", "Choose"}, {"1-8", "Run"}}};
+            return {{{"esc", "Quit"}, {"up/dn", "Choose"}, {"1-9", "Run"}}};
         case model::AppPage::Confirm:
             return {{{"esc", "Back"}, {"up/dn", "Scroll"}, {"enter", "Start"}}};
         case model::AppPage::Progress:
@@ -37,7 +37,7 @@ Hints hints_for(model::AppPage page, bool can_cancel) {
         case model::AppPage::Result:
             return {{{"up/dn", "Scroll"}, {"enter", "Menu"}, {nullptr, nullptr}}};
         case model::AppPage::Apps:
-            return {{{"esc", "Back"}, {"space", "Mark"}, {"enter", "Remove"}}};
+            return {{{"space", "Mark"}, {"u", "Update"}, {"enter", "Remove"}}};
     }
     return {};
 }

@@ -7,6 +7,7 @@
 #include "apt_parse.h"
 #include "downloader.h"
 #include "privilege.h"
+#include "store_apps.h"
 
 #include <atomic>
 #include <cstdint>
@@ -79,7 +80,10 @@ public:
 
     // Starts planning (or, for Refresh, runs it straight away). `packages` is the
     // argument list for Operation::Remove and must be empty for everything else.
-    bool start(Operation op, const std::vector<std::string>& packages = {});
+    // `files` is the list of packages to fetch and install for Operation::StoreUpdate
+    // (already worked out by the caller) and must be empty for everything else.
+    bool start(Operation op, const std::vector<std::string>& packages = {},
+               const std::vector<ReleaseUpdate>& files = {});
     // Proceeds from AwaitingConfirm.
     bool confirm();
     // Cancels planning/downloading/confirmation. Ignored while installing.
@@ -96,6 +100,9 @@ private:
     void plan_worker(Operation op);
     // Operation::Releases planning: GitHub lookups instead of apt-get -s.
     void plan_releases();
+    // Shared by Releases and StoreUpdate: the plan is a list of .deb files.
+    void publish_file_plan(const std::vector<ReleaseUpdate>& updates, int checked,
+                           const std::vector<std::string>& failures);
     void execute_worker(Operation op);
 
     bool run_privileged(const std::vector<std::string>& argv, bool track_status);
@@ -118,6 +125,7 @@ private:
     std::vector<DownloadItem> downloads_;
     std::vector<std::string> packages_; // Operation::Remove arguments
     std::vector<std::string> release_failures_; // shown under the plan
+    std::vector<ReleaseUpdate> files_;          // Operation::StoreUpdate input
 };
 
 // Default staging directory: $XDG_CACHE_HOME/updoit/archives, ~/.cache/updoit/archives,

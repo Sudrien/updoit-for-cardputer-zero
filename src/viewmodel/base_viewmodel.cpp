@@ -513,6 +513,9 @@ void BaseViewModel::finish_apps_load(const updater::StoreAppList& list) {
                                ? std::string(tr("No store apps installed"))
                                : i18n::format(apps_.size() == 1 ? "%d store app" : "%d store apps",
                                               static_cast<int>(apps_.size()));
+        if (list.updates > 0) {
+            text += i18n::format(list.updates == 1 ? ", %d update" : ", %d updates", list.updates);
+        }
         text += tr(online ? " (online list)" : " (store cache)");
         apps_status_subject_.set(text.c_str());
     }
@@ -526,8 +529,14 @@ std::vector<BaseViewModel::AppRow> BaseViewModel::app_rows() const {
     for (size_t i = 0; i < apps_.size(); ++i) {
         AppRow row;
         row.title = apps_[i].title;
-        row.detail = apps_[i].installed_kb ? updater::format_bytes(apps_[i].installed_kb * 1024)
-                                           : apps_[i].version;
+        row.update = apps_[i].has_update();
+        if (row.update) {
+            row.detail = apps_[i].version + " > " + apps_[i].latest;
+        }
+        else {
+            row.detail = apps_[i].installed_kb ? updater::format_bytes(apps_[i].installed_kb * 1024)
+                                               : apps_[i].version;
+        }
         row.marked = i < apps_marked_.size() && apps_marked_[i];
         rows.push_back(std::move(row));
     }
@@ -571,6 +580,37 @@ void BaseViewModel::apps_remove() {
     return_to_apps_ = true;
     if (job_->start(Operation::Remove, packages)) {
         begin_progress(Operation::Remove);
+    }
+}
+
+void BaseViewModel::apps_update() {
+    if (apps_loading_ || apps_.empty()) {
+        return;
+    }
+    const auto to_update = [](const updater::StoreApp& app) {
+        updater::ReleaseUpdate u;
+        u.package = app.package;
+        u.installed = app.version;
+        u.latest = app.latest;
+        u.file = app.update_file;
+        return u;
+    };
+    std::vector<updater::ReleaseUpdate> files;
+    for (size_t i = 0; i < apps_.size(); ++i) {
+        if (apps_marked_[i] && apps_[i].has_update()) {
+            files.push_back(to_update(apps_[i]));
+        }
+    }
+    if (files.empty()) {
+        const int i = apps_index_subject_.value();
+        if (i < 0 || i >= static_cast<int>(apps_.size()) || !apps_[i].has_update()) {
+            return;
+        }
+        files.push_back(to_update(apps_[i]));
+    }
+    return_to_apps_ = true;
+    if (job_->start(Operation::StoreUpdate, {}, files)) {
+        begin_progress(Operation::StoreUpdate);
     }
 }
 

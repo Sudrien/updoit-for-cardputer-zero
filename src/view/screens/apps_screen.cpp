@@ -92,13 +92,18 @@ void AppsScreen::rebuild_rows() {
 
         auto* detail = style::label(row, dark, style::font(assets(), 12), rows[i].detail.c_str());
         lv_obj_align(detail, LV_ALIGN_RIGHT_MID, 0, 0);
-        style::accent(detail, dark, style::Accent::Part::Text, style::Accent::Tone::Muted);
+        // An available update ("1.2 > 1.3") stands out in the accent colour.
+        style::accent(detail, dark, style::Accent::Part::Text,
+                      rows[i].update ? style::Accent::Tone::Primary : style::Accent::Tone::Muted);
 
         const auto* name_font = style::font(assets(), 14, true);
         auto* name = style::label(row, dark, name_font, rows[i].title.c_str());
         lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
-        // One line, leaving room for the size on the right.
-        lv_obj_set_size(name, 200, lv_font_get_line_height(name_font));
+        // One line, leaving room for the size (or versions) on the right.
+        lv_obj_update_layout(row);
+        const int32_t room = lv_obj_get_content_width(row) - 26 - lv_obj_get_width(detail) - 6;
+        lv_obj_set_size(name, room > 60 ? (room < 200 ? room : 200) : 60,
+                        lv_font_get_line_height(name_font));
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 26, 0);
 
         reactive::observe_obj(row, view_model().apps_index_subject(), row_selected_observer,
@@ -138,6 +143,10 @@ bool AppsScreen::handle_key(uint32_t key) {
         case 'r':
         case 'R':
             vm.apps_reload();
+            return true;
+        case 'u':
+        case 'U':
+            vm.apps_update();
             return true;
         case LV_KEY_ENTER:
             vm.apps_remove();

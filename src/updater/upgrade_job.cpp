@@ -120,9 +120,19 @@ void UpgradeJob::join() {
     }
 }
 
-bool UpgradeJob::start(Operation op, const std::vector<std::string>& packages) {
+bool UpgradeJob::start(Operation op, const std::vector<std::string>& packages,
+                       const std::vector<ReleaseUpdate>& files) {
     if ((op == Operation::Remove) == packages.empty()) {
         return false;
+    }
+    if ((op == Operation::StoreUpdate) == files.empty()) {
+        return false;
+    }
+    for (const auto& f : files) {
+        if (!valid_package_name(f.package) || f.file.filename.empty() ||
+            f.file.filename.find('/') != std::string::npos || f.file.uri.empty()) {
+            return false;
+        }
     }
     for (const auto& p : packages) {
         if (!valid_package_name(p)) {
@@ -150,6 +160,7 @@ bool UpgradeJob::start(Operation op, const std::vector<std::string>& packages) {
         downloads_.clear();
         packages_ = packages;
         release_failures_.clear();
+        files_ = files;
     }
     if (operation_is_direct(op)) {
         worker_ = std::thread(&UpgradeJob::execute_worker, this, op);
@@ -283,10 +294,14 @@ void UpgradeJob::plan_releases() {
         fail("could not check GitHub releases (" + check.failures.front() + ")");
         return;
     }
+    publish_file_plan(check.updates, check.checked, check.failures);
+}
 
+void UpgradeJob::publish_file_plan(const std::vector<ReleaseUpdate>& updates, int checked,
+                                   const std::vector<std::string>& failures) {
     Plan plan;
     std::vector<DownloadItem> items;
-    for (const auto& u : check.updates) {
+    for (const auto& u : updates) {
         PlanAction action;
         action.kind = PlanAction::Kind::Install;
         action.package = u.package;
@@ -298,15 +313,15 @@ void UpgradeJob::plan_releases() {
 
     std::lock_guard<std::mutex> lock(mutex_);
     state_.upgrades = plan.upgrades();
-    state_.releases_checked = check.checked;
-    state_.releases_failed = static_cast<int>(check.failures.size());
+    state_.releases_checked = checked;
+    state_.releases_failed = static_cast<int>(failures.size());
     state_.download_bytes = 0;
     for (const auto& item : items) {
         state_.download_bytes += item.size;
     }
     plan_ = std::move(plan);
     downloads_ = std::move(items);
-    release_failures_ = check.failures;
+    release_failures_ = failures;
     state_.phase = plan_.empty() ? Phase::Done : Phase::AwaitingConfirm;
     if (plan_.empty()) {
         log_.push_back("Nothing to do.");
@@ -318,6 +333,16 @@ void UpgradeJob::plan_releases() {
 void UpgradeJob::plan_worker(Operation op) {
     if (op == Operation::Releases) {
         plan_releases();
+        return;
+    }
+    if (op == Operation::StoreUpdate) {
+        set_phase(Phase::Planning);
+        std::vector<ReleaseUpdate> files;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            files = files_;
+        }
+        publish_file_plan(files, static_cast<int>(files.size()), {});
         return;
     }
     set_phase(Phase::Planning);
@@ -494,9 +519,9 @@ void UpgradeJob::execute_worker(Operation op) {
 
     // 2. Move the verified files into apt's cache (same filesystem: a rename, no copy),
     //    so apt-get finds them and skips its own download.
-    //    GitHub release packages are not in any apt repository: apt installs them from
+    //    GitHub release and store packages are not in any apt repository: apt installs them from
     //    the staging directory by path instead (step 3).
-    if (!staged.empty() && op != Operation::Releases) {
+    if (!staged.empty() && !operation_installs_files(op)) {
         auto mv = std::vector<std::string>{"mv", "-f", "--"};
         mv.insert(mv.end(), staged.begin(), staged.end());
         mv.push_back(config_.apt_archives + "/");
@@ -534,7 +559,7 @@ void UpgradeJob::execute_worker(Operation op) {
                           "-o Dpkg::Options::=--force-confdef "
                           "-o Dpkg::Options::=--force-confold ";
     apt_cmd += verb;
-    if (op == Operation::Releases) {
+    if (operation_installs_files(op)) {
         // Absolute paths, so apt treats them as files rather than package names.
         for (const auto& path : staged) {
             std::string quoted;
@@ -571,7 +596,7 @@ void UpgradeJob::execute_worker(Operation op) {
         state_.freed_bytes = cache_before > cache_after ? cache_before - cache_after : 0;
     }
 
-    if (op == Operation::Releases) {
+    if (operation_installs_files(op)) {
         // Installed now; the staged copies are only taking space.
         for (const auto& path : staged) {
             std::error_code rec;

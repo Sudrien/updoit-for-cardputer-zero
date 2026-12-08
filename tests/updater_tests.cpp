@@ -238,7 +238,52 @@ void test_releases() {
     CHECK(!updater::operation_is_direct(updater::Operation::Releases));
 }
 
+void test_store_catalog() {
+    const std::string md5 = "0123456789abcdef0123456789abcdef";
+    const std::string catalog = R"({"apps": [
+        {"title": "Demo", "version": "v1.3.0", "review_status": "approved",
+         "download": {"type": "deb", "package": "demo-package", "size": "42K",
+                      "url": "https://example.com/demo_1.3.0.deb", "md5": ")" + md5 + R"("}},
+        {"title": "Pending", "version": "2.0", "review": {"status": "pending"},
+         "download": {"package": "pending-app", "url": "https://example.com/p.deb", "md5sum": ")" + md5 + R"("}},
+        {"title": "Plain", "version": "1.0", "review_status": "approved",
+         "download": {"package": "plain-http", "url": "http://example.com/p.deb", "md5": ")" + md5 + R"("}}
+    ]})";
+    std::map<std::string, updater::StoreCatalogEntry> entries;
+    CHECK(updater::parse_store_catalog(catalog, entries));
+    CHECK(entries.size() == 3);
+    const auto& demo = entries["demo-package"];
+    CHECK(demo.version == "1.3.0"); // "v" stripped, as the AppStore does
+    CHECK(demo.approved && demo.md5 == md5);
+    CHECK(!entries["pending-app"].approved);
+    CHECK(entries["pending-app"].md5 == md5);
+
+    updater::DownloadItem file;
+    CHECK(updater::store_update_file("demo-package", demo, file));
+    CHECK(file.filename == "demo-package_1.3.0_arm64.deb");
+    CHECK(file.size == 0);
+    CHECK(updater::aria2_checksum(file) == "md5=" + md5);
+    CHECK(!updater::store_update_file("pending-app", entries["pending-app"], file));
+    CHECK(!updater::store_update_file("plain-http", entries["plain-http"], file));
+    auto bad = demo;
+    bad.url = "https://example.com/a b.deb";
+    CHECK(!updater::store_update_file("demo-package", bad, file));
+    bad = demo;
+    bad.md5 = "nothex";
+    CHECK(!updater::store_update_file("demo-package", bad, file));
+
+    // The title map is unchanged for the removal list.
+    std::map<std::string, std::string> titles;
+    CHECK(updater::parse_store_registry(catalog, titles));
+    CHECK(titles["demo-package"] == "Demo");
+
+    CHECK(updater::operation_installs_files(updater::Operation::StoreUpdate));
+    CHECK(updater::operation_downloads(updater::Operation::StoreUpdate));
+    CHECK(!updater::operation_installs_files(updater::Operation::Upgrade));
+}
+
 int main() {
+    test_store_catalog();
     test_releases();
     test_simulation();
     test_print_uris();

@@ -31,6 +31,14 @@
   if the store has never been opened, the registry is downloaded instead (global, then the CN
   mirror). Mark apps with Space, press Enter for the usual simulated-run preview, then confirm.
   Updoit itself and Essential packages are never listed.
+- **Update store apps** (same page, `U`): apps whose catalog version is newer than the
+  installed one show `old > new` in the accent colour. `U` updates the marked ones (or the
+  selected one) the way the AppStore would: the catalog's `.deb` is fetched with aria2c and
+  checked against its md5, then installed with `apt-get install /path/to/file.deb`. Only
+  approved apps with an https download are offered, and versions are compared with
+  `dpkg --compare-versions`, so a catalog that lags behind never causes a downgrade (the
+  AppStore offers "update" whenever the versions merely differ). Press `R` after syncing the
+  AppStore to pick up a newer catalog.
 - **GitHub releases** (menu row 9, manual only): the launcher (`applaunch`) and the bundled
   CardputerZero apps (Recorder, Files, Music, the Cap modules, ...) are published as GitHub
   release assets, not in an apt repository, so `apt upgrade` never sees them; the launcher's
