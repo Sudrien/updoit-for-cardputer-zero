@@ -136,6 +136,12 @@ set(CPACK_DEBIAN_PACKAGE_NAME "${APP_DEBIAN_PACKAGE_NAME}")
 # File name uses the Debian package name, so the path has no whitespace.
 set(CPACK_PACKAGE_FILE_NAME "${APP_DEBIAN_PACKAGE_NAME}_v${PROJECT_VERSION}_${APP_DEBIAN_ARCHITECTURE}")
 set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}")
+# A tag's suffix (v0.3.0-pre1), from the workflow: Debian version 0.3.0~pre1, which apt
+# puts before 0.3.0.
+set(APP_DEBIAN_PRERELEASE "" CACHE STRING "Debian prerelease suffix (pre1); empty for none")
+if(APP_DEBIAN_PRERELEASE)
+    string(APPEND CPACK_DEBIAN_PACKAGE_VERSION "~${APP_DEBIAN_PRERELEASE}")
+endif()
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "${APP_DEBIAN_ARCHITECTURE}")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${APP_MAINTAINER}")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
