@@ -99,6 +99,8 @@ constexpr Entry kEntries[] = {
 
     // Bottom bar
     {"Quit", "退出", "終了"},
+    {"HOLD ESC 3s", "按住 ESC 3 秒", "ESC 3 秒長押し"},
+    {"Hold ESC for 3s to exit.", "按住 Esc 3 秒退出", "Esc を 3 秒長押しで終了"},
     {"Unlock", "解锁", "解除"},
     {"Choose", "选择", "選択"},
     {"Run", "运行", "実行"},

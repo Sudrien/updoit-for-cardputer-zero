@@ -32,10 +32,10 @@ PageHelp help_for(model::AppPage page) {
     switch (page) {
         case model::AppPage::Password:
             return {"PASSWORD", {{{"type", "sudo password"}, {"ENTER", "Unlock"},
-                                  {"BKSP", "Delete"}, {"ESC", "Quit"}}}, 4};
+                                  {"BKSP", "Delete"}, {"HOLD ESC 3s", "Quit"}}}, 4};
         case model::AppPage::Menu:
             return {"MENU", {{{"UP/DN  F/X", "Choose"}, {"1 - 9", "Run directly"},
-                              {"ENTER", "Run"}, {"ESC", "Quit"}}}, 4};
+                              {"ENTER", "Run"}, {"HOLD ESC 3s", "Quit"}}}, 4};
         case model::AppPage::Confirm:
             return {"CONFIRM", {{{"UP/DN  F/X", "Scroll list"}, {"ENTER", "Download + install"},
                                  {"ESC", "Back"}}}, 3};

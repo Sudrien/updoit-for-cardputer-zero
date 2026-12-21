@@ -50,6 +50,8 @@ public:
     // False while apt/dpkg is running: quitting then would only hide the window, but the
     // user should see the result.
     bool can_quit() const;
+    // Whether back() would quit: there is no page to go back to.
+    bool back_quits() const;
 
     // ---- password page ----
     lv_subject_t* password_mask_subject();

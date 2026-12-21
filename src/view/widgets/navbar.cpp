@@ -24,9 +24,9 @@ using Hints = std::array<Hint, 3>;
 Hints hints_for(model::AppPage page, bool can_cancel) {
     switch (page) {
         case model::AppPage::Password:
-            return {{{"esc", "Quit"}, {"enter", "Unlock"}, {nullptr, nullptr}}};
+            return {{{"esc 3s", "Quit"}, {"enter", "Unlock"}, {nullptr, nullptr}}};
         case model::AppPage::Menu:
-            return {{{"esc", "Quit"}, {"up/dn", "Choose"}, {"1-9", "Run"}}};
+            return {{{"esc 3s", "Quit"}, {"up/dn", "Choose"}, {"1-9", "Run"}}};
         case model::AppPage::Confirm:
             return {{{"esc", "Back"}, {"up/dn", "Scroll"}, {"enter", "Start"}}};
         case model::AppPage::Progress:

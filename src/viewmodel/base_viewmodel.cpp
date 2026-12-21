@@ -250,6 +250,12 @@ void BaseViewModel::request_quit() {
     quit_requested_subject_.set(true);
 }
 
+bool BaseViewModel::back_quits() const {
+    const auto page = model_.current_page();
+    return page == model::AppPage::Password || page == model::AppPage::Menu ||
+           (page == model::AppPage::Result && privilege_.mode() == updater::Privilege::Mode::Unavailable);
+}
+
 void BaseViewModel::back() {
     switch (model_.current_page()) {
         case model::AppPage::Password:

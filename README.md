@@ -65,14 +65,16 @@ guard, reboot prompt, network check, auto-upgrade, pipelined download+install).
 
 | Page | Keys |
 | --- | --- |
-| Password | type, `Enter` unlock, `Backspace` delete, `Esc` quit |
-| Menu | `Up`/`Down` or `W`/`S` choose (the list scrolls), `1`-`8` run directly, `Enter` run, `Esc` quit |
+| Password | type, `Enter` unlock, `Backspace` delete |
+| Menu | `Up`/`Down` or `W`/`S` choose (the list scrolls), `1`-`8` run directly, `Enter` run |
 | Confirm | `Up`/`Down` scroll, `Enter` download + install, `Esc` back |
 | Store apps | `Up`/`Down` choose, `Space` mark, `Enter` remove marked (or the selected one), `R` reload, `Esc` back |
 | Progress | `Esc` cancel (checking and downloading only; never mid-install) |
 | Result | `Up`/`Down` scroll, `Enter`/`Esc` back to menu |
 
-Hold `Esc` to quit from anywhere except during install. `Fn`+`H` shows help.
+Hold `Esc` for 3 s to quit, from any page, typing or help included. Half a second in, a card
+says so; let go before the 3 s, nothing happens. During an install the card says to wait
+instead, and it does not quit. `Fn`+`H` shows help.
 `Fn`+`U` and `Fn`+`I` make the screen dimmer and brighter, on every page.
 
 ## How it works
