@@ -72,6 +72,19 @@ guard, reboot prompt, network check, auto-upgrade, pipelined download+install).
 | Progress | `Esc` cancel (checking and downloading only; never mid-install) |
 | Result | `Up`/`Down` scroll, `Enter`/`Esc` back to menu |
 
+The bottom row has a word over each of the keys `4` to `8` that does something on the page;
+each does what a key above does. On the menu they are the rows' own numbers.
+
+| | `4` | `5` | `6` | `7` | `8` |
+| --- | --- | --- | --- | --- | --- |
+| Menu | dist-upgrade | autoremove | clean | remove | daily check |
+| Confirm | | | | | start |
+| Store apps | mark | reload | | update | remove |
+| Progress | cancel | | | | |
+| Result | | | | | menu |
+
+The red arrows after the title are those that work without `Fn`, printed on `F` `X` `Z` `C`.
+
 Hold `Esc` for 3 s to quit, from any page, typing or help included. Half a second in, a card
 says so; let go before the 3 s, nothing happens. During an install the card says to wait
 instead, and it does not quit. `Fn`+`H` shows help.

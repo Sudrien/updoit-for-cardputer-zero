@@ -97,7 +97,18 @@ constexpr Entry kEntries[] = {
     {"Cancelled", "已取消", "キャンセルしました"},
     {"Nothing was installed.", "未安装任何内容。", "何もインストールされていません。"},
 
-    // Bottom bar
+    // The words over keys 4 to 8: at most 54 px, four CJK characters. apt's own
+    // (dist-up, autorem, clean) stay as they are.
+    {"remove", "删除", "削除"},
+    {"daily", "每日", "毎日"},
+    {"start", "开始", "開始"},
+    {"cancel", "取消", "中止"},
+    {"menu", "菜单", "メニュー"},
+    {"mark", "标记", "選択"},
+    {"reload", "刷新", "再読込"},
+    {"update", "更新", "更新"},
+
+    // Bottom bar's note, help and the exit card
     {"Quit", "退出", "終了"},
     {"HOLD ESC 3s", "按住 ESC 3 秒", "ESC 3 秒長押し"},
     {"Hold ESC for 3s to exit.", "按住 Esc 3 秒退出", "Esc を 3 秒長押しで終了"},
@@ -106,10 +117,7 @@ constexpr Entry kEntries[] = {
     {"Run", "运行", "実行"},
     {"Back", "返回", "戻る"},
     {"Scroll", "滚动", "スクロール"},
-    {"Start", "开始", "開始"},
-    {"Cancel", "取消", "キャンセル"},
     {"Please wait...", "请稍候...", "お待ちください..."},
-    {"Menu", "菜单", "メニュー"},
 
     // Keyboard help popup
     {"Keyboard help", "按键帮助", "キー操作"},
@@ -153,12 +161,9 @@ constexpr Entry kEntries[] = {
     {"Run apt autoremove to drop what they pulled in.", "运行 apt autoremove 可清理其依赖。",
      "依存パッケージは apt autoremove で削除できます。"},
     {"Nothing was removed.", "未删除任何内容。", "何も削除されていません。"},
-    {"Mark", "标记", "選択"},
-    {"Remove", "删除", "削除"},
     {"APPS", "应用", "アプリ"},
     {"Mark / unmark", "标记 / 取消", "選択 / 解除"},
     {"Remove / update marked", "删除 / 更新已标记", "選択分を削除 / 更新"},
-    {"Update", "更新", "更新"},
     {", %d update", "，%d 个可更新", "、更新 %d 件"},
     {", %d updates", "，%d 个可更新", "、更新 %d 件"},
     {"Reload list", "重新读取", "再読み込み"},

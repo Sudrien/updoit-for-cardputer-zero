@@ -9,35 +9,47 @@
 #include "asset_manager.h"
 #include "bindings.h"
 #include "i18n.h"
+#include "linux_input.h"
 #include "theme.h"
+
+#include <string>
 
 namespace view::widgets {
 namespace {
 
-struct Hint {
-    const char* key;
-    const char* action;
+// The keys' centres in screen pixels, 4 to 8 (the template's, for its icons).
+constexpr int32_t kButtonWidth = 54;
+constexpr std::array<int32_t, 5> kKeyCentreX = {54, 109, 162, 213, 266};
+
+// A word, and the key it stands for: 4 to 8 press that key for the page.
+struct Key {
+    const char* word{nullptr};
+    uint32_t sends{0};
 };
 
-using Hints = std::array<Hint, 3>;
+struct Bar {
+    std::array<Key, 5> keys{};
+    const char* note_key{nullptr}; // what a key says it does, where digits are text
+    const char* note{nullptr};
+};
 
-Hints hints_for(model::AppPage page, bool can_cancel) {
-    switch (page) {
+Bar bar_for(viewmodel::BaseViewModel& vm) {
+    switch (vm.current_page()) {
         case model::AppPage::Password:
-            return {{{"esc 3s", "Quit"}, {"enter", "Unlock"}, {nullptr, nullptr}}};
-        case model::AppPage::Menu:
-            return {{{"esc 3s", "Quit"}, {"up/dn", "Choose"}, {"1-9", "Run"}}};
+            return {{}, "ENTER", "Unlock"};
+        case model::AppPage::Menu: // the rows' own numbers, 4 to 8 of 1 to 9
+            return {{{{"dist-up", '4'}, {"autorem", '5'}, {"clean", '6'}, {"remove", '7'}, {"daily", '8'}}}};
         case model::AppPage::Confirm:
-            return {{{"esc", "Back"}, {"up/dn", "Scroll"}, {"enter", "Start"}}};
+            return {{{{}, {}, {}, {}, {"start", LV_KEY_ENTER}}}};
         case model::AppPage::Progress:
-            if (can_cancel) {
-                return {{{"esc", "Cancel"}, {nullptr, nullptr}, {nullptr, nullptr}}};
+            if (lv_subject_get_int(vm.can_cancel_subject()) != 0) {
+                return {{{{"cancel", LV_KEY_ESC}, {}, {}, {}, {}}}};
             }
-            return {{{nullptr, "Please wait..."}, {nullptr, nullptr}, {nullptr, nullptr}}};
+            return {{}, nullptr, "Please wait..."};
         case model::AppPage::Result:
-            return {{{"up/dn", "Scroll"}, {"enter", "Menu"}, {nullptr, nullptr}}};
+            return {{{{}, {}, {}, {}, {"menu", LV_KEY_ENTER}}}};
         case model::AppPage::Apps:
-            return {{{"space", "Mark"}, {"u", "Update"}, {"enter", "Remove"}}};
+            return {{{{"mark", ' '}, {"reload", 'r'}, {}, {"update", 'u'}, {"remove", LV_KEY_ENTER}}}};
     }
     return {};
 }
@@ -47,91 +59,85 @@ Hints hints_for(model::AppPage page, bool can_cancel) {
 NavBar::NavBar(lv_obj_t* parent, viewmodel::BaseViewModel& view_model, app::AssetManager& assets)
     : BaseWidgets(parent), view_model_(view_model), assets_(assets) {}
 
-NavBar::~NavBar() = default; // observers are bound to core_obj_ and go with it
+NavBar::~NavBar() {
+    for (std::size_t i = 0; i < buttons_.size(); ++i) {
+        if (buttons_[i]) {
+            platform::unregister_nav_button(i, buttons_[i]->root());
+        }
+    }
+    // the observers are bound to core_obj_ and go with it
+}
 
 void NavBar::build() {
     if (core_obj_) {
         return;
     }
 
-    // The Store's key hints: the key in a small outlined keycap, then what it
-    // does, both in secondary grey, on the page background.
     core_obj_ = lv_obj_create(parent_);
     lv_obj_remove_style_all(core_obj_);
     lv_obj_set_size(core_obj_, LV_PCT(100), kNavBarHeight);
     lv_obj_align(core_obj_, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_clear_flag(core_obj_, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_flex_flow(core_obj_, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(core_obj_, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
     reactive::bind_theme(core_obj_, view_model_.dark_mode_subject(), reactive::ThemeRole::Surface);
 
-    const lv_font_t* key_font = assets_.load_standard_font(10, app::StandardFontWeight::Regular);
-    const lv_font_t* text_font = assets_.load_standard_font(12, app::StandardFontWeight::Regular);
-
-    for (std::size_t i = 0; i < kMaxHints; ++i) {
-        auto* item = lv_obj_create(core_obj_);
-        lv_obj_remove_style_all(item);
-        lv_obj_set_size(item, LV_SIZE_CONTENT, LV_PCT(100));
-        lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
-                              LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(item, 6, 0);
-        lv_obj_clear_flag(item, LV_OBJ_FLAG_SCROLLABLE);
-
-        auto* cap = lv_obj_create(item);
-        lv_obj_remove_style_all(cap);
-        lv_obj_set_size(cap, LV_SIZE_CONTENT, 15);
-        lv_obj_set_style_pad_hor(cap, 5, 0);
-        lv_obj_set_style_radius(cap, 4, 0);
-        lv_obj_set_style_border_width(cap, 1, 0);
-        lv_obj_clear_flag(cap, LV_OBJ_FLAG_SCROLLABLE);
-        auto* key = lv_label_create(cap);
-        lv_obj_set_style_text_font(key, key_font ? key_font : &lv_font_montserrat_10, 0);
-        lv_obj_align(key, LV_ALIGN_LEFT_MID, 0, 0);
-        auto* action = lv_label_create(item);
-        lv_obj_set_style_text_font(action, text_font ? text_font : &lv_font_montserrat_12, 0);
-
-        items_[i] = item;
-        caps_[i] = cap;
-        key_labels_[i] = key;
-        action_labels_[i] = action;
+    const lv_font_t* font = assets_.load_standard_font(12, app::StandardFontWeight::Regular);
+    if (!font) {
+        font = &lv_font_montserrat_12;
     }
+
+    for (std::size_t i = 0; i < buttons_.size(); ++i) {
+        buttons_[i] = std::make_unique<IconButton>(core_obj_, view_model_, kButtonWidth, kNavBarHeight, "", font,
+                                                   view::palette(false).text, view::palette(true).text,
+                                                   clicked_cb, this, true);
+        buttons_[i]->build();
+        buttons_[i]->fit_label();
+        lv_obj_align(buttons_[i]->root(), LV_ALIGN_LEFT_MID, kKeyCentreX[i] - kButtonWidth / 2, 0);
+        platform::register_nav_button(i, buttons_[i]->root());
+    }
+
+    note_ = lv_label_create(core_obj_);
+    lv_obj_set_style_text_font(note_, font, 0);
+    lv_obj_center(note_);
 
     reactive::observe_obj(core_obj_, view_model_.current_page_subject(), update_cb, this);
     reactive::observe_obj(core_obj_, view_model_.can_cancel_subject(), update_cb, this);
     reactive::observe_obj(core_obj_, view_model_.dark_mode_subject(), update_cb, this);
-    update_hints();
+    update_keys();
 }
 
-void NavBar::update_hints() {
-    const auto hints = hints_for(view_model_.current_page(),
-                                 lv_subject_get_int(view_model_.can_cancel_subject()) != 0);
-    const auto colors = view::palette(view_model_.is_dark_mode());
-    for (std::size_t i = 0; i < kMaxHints; ++i) {
-        if (!hints[i].action) {
-            lv_obj_add_flag(items_[i], LV_OBJ_FLAG_HIDDEN);
-            continue;
+void NavBar::update_keys() {
+    const auto bar = bar_for(view_model_);
+    for (std::size_t i = 0; i < buttons_.size(); ++i) {
+        const auto& key = bar.keys[i];
+        sends_[i] = key.sends;
+        buttons_[i]->set_text(key.word ? i18n::tr(key.word) : "");
+        buttons_[i]->set_enabled(key.word != nullptr);
+    }
+
+    std::string note;
+    if (bar.note) {
+        note = bar.note_key ? std::string(bar.note_key) + "  " : "";
+        note += i18n::tr(bar.note);
+    }
+    lv_label_set_text(note_, note.c_str());
+    lv_obj_set_style_text_color(note_, view::palette(view_model_.is_dark_mode()).text_disabled, 0);
+}
+
+void NavBar::clicked_cb(lv_event_t* event) {
+    auto* nav_bar = static_cast<NavBar*>(lv_event_get_user_data(event));
+    const auto* target = lv_event_get_target_obj(event);
+    for (std::size_t i = 0; i < nav_bar->buttons_.size(); ++i) {
+        if (nav_bar->buttons_[i]->root() == target && nav_bar->sends_[i]) {
+            platform::press_key(nav_bar->sends_[i]); // may leave the page, and this with it
+            return;
         }
-        lv_obj_remove_flag(items_[i], LV_OBJ_FLAG_HIDDEN);
-        if (hints[i].key) {
-            lv_obj_remove_flag(caps_[i], LV_OBJ_FLAG_HIDDEN);
-            lv_label_set_text(key_labels_[i], hints[i].key);
-        }
-        else {
-            lv_obj_add_flag(caps_[i], LV_OBJ_FLAG_HIDDEN);
-        }
-        lv_label_set_text(action_labels_[i], i18n::tr(hints[i].action));
-        lv_obj_set_style_border_color(caps_[i], colors.keycap, 0);
-        lv_obj_set_style_text_color(key_labels_[i], colors.text_disabled, 0);
-        lv_obj_set_style_text_color(action_labels_[i], colors.text_disabled, 0);
     }
 }
 
 void NavBar::update_cb(lv_observer_t* observer, lv_subject_t*) {
     auto* nav_bar = static_cast<NavBar*>(lv_observer_get_user_data(observer));
     if (nav_bar) {
-        nav_bar->update_hints();
+        nav_bar->update_keys();
     }
 }
 

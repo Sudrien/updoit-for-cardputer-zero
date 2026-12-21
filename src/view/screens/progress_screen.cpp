@@ -97,8 +97,7 @@ bool ProgressScreen::handle_key(uint32_t key) {
         view_model().back();
         return true;
     }
-    // Swallow everything else so stray keys do nothing mid-install.
-    return true;
+    return false; // the bar has a key only while this can be cancelled
 }
 
 } // namespace screen
