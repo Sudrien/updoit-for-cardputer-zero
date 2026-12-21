@@ -113,7 +113,7 @@ constexpr Entry kEntries[] = {
 
     // Keyboard help popup
     {"Keyboard help", "按键帮助", "キー操作"},
-    {"PASSWORD", "密码", "パスワード"},
+    // PASSWORD: the password page's, above
     {"MENU", "菜单", "メニュー"},
     {"CONFIRM", "确认", "確認"},
     {"PROGRESS", "进度", "進行状況"},
