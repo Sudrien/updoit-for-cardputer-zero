@@ -131,6 +131,8 @@ constexpr Entry kEntries[] = {
     // Toasts
     {"Saved to ", "已保存到 ", "保存先："},
     {"Screenshot failed: %s", "截图失败：%s", "スクリーンショット失敗：%s"},
+    {"Brightness %d%%", "亮度 %d%%", "明るさ %d%%"},
+    {"Cannot change the brightness", "无法调节亮度", "明るさを変更できません"},
     {"Installing - please wait", "正在安装 - 请稍候", "インストール中 - お待ちください"},
 
     // Store apps page

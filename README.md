@@ -73,6 +73,7 @@ guard, reboot prompt, network check, auto-upgrade, pipelined download+install).
 | Result | `Up`/`Down` scroll, `Enter`/`Esc` back to menu |
 
 Hold `Esc` to quit from anywhere except during install. `Fn`+`H` shows help.
+`Fn`+`U` and `Fn`+`I` make the screen dimmer and brighter, on every page.
 
 ## How it works
 
