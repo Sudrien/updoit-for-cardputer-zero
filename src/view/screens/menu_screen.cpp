@@ -39,6 +39,7 @@ void tone_cb(lv_observer_t* observer, lv_subject_t* subject) {
 constexpr std::array<int32_t, model::kMenuPageSize> kKeyCentreX = {54, 109, 162, 213, 266};
 constexpr int32_t kColumnWidth = 50;
 constexpr int32_t kTop = 18;         // under the counts line
+constexpr int32_t kNotchHeight = 4;  // the tick down to each key, as the bottom bar's
 constexpr int32_t kLabelHeight = 30; // two lines of the option's name, at the foot
 constexpr int32_t kArrowInset = 6;
 
@@ -74,7 +75,7 @@ void MenuScreen::build_content(lv_obj_t* content) {
 
     // A column over each key: its name at the foot, its count or state written
     // up it, each in two lines at most.
-    const int32_t height = view::kScreenHeight - view::kTitleBarHeight - kTop - 2;
+    const int32_t height = view::kScreenHeight - view::kTitleBarHeight - kTop - kNotchHeight;
     for (int i = 0; i < model::kMenuItemCount; ++i) {
         auto* column = style::box(content);
         lv_obj_set_size(column, kColumnWidth, height);
@@ -116,7 +117,18 @@ void MenuScreen::build_content(lv_obj_t* content) {
         lv_obj_align(stat, LV_ALIGN_CENTER, 0, -(kLabelHeight / 2));
         style::accent(stat, dark, style::Accent::Part::Text, style::Accent::Tone::Muted);
         lv_subject_add_observer_obj(view_model().menu_tone_subject(i), tone_cb, stat, nullptr);
+
+        // A tick from the column down to its key, as under the bottom bar's
+        // words, so the number below reads as the key that runs it.
+        auto* notch = lv_obj_create(content);
+        lv_obj_remove_style_all(notch);
+        lv_obj_set_size(notch, 2, kNotchHeight);
+        lv_obj_remove_flag(notch, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_opa(notch, LV_OPA_70, 0);
+        style::accent(notch, dark, style::Accent::Part::Bg, style::Accent::Tone::Muted);
+        lv_obj_set_pos(notch, kKeyCentreX[i % model::kMenuPageSize] - 1, kTop + height);
         columns_[static_cast<size_t>(i)] = column;
+        notches_[static_cast<size_t>(i)] = notch;
     }
 
     // Over 3 and 9, the red arrows, where there is a page that way.
@@ -138,11 +150,13 @@ void MenuScreen::show_page() {
     const int page = page_of(index);
     for (int i = 0; i < model::kMenuItemCount; ++i) {
         auto* column = columns_[static_cast<size_t>(i)];
-        if (page_of(i) == page) {
-            lv_obj_remove_flag(column, LV_OBJ_FLAG_HIDDEN);
-        }
-        else {
-            lv_obj_add_flag(column, LV_OBJ_FLAG_HIDDEN);
+        for (auto* obj : {column, notches_[static_cast<size_t>(i)]}) {
+            if (page_of(i) == page) {
+                lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            }
+            else {
+                lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            }
         }
         if (i == index) {
             lv_obj_add_state(column, LV_STATE_CHECKED);

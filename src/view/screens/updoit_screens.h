@@ -30,6 +30,7 @@ private:
     static void index_cb(lv_observer_t* observer, lv_subject_t* subject);
 
     std::array<lv_obj_t*, model::kMenuItemCount> columns_{};
+    std::array<lv_obj_t*, model::kMenuItemCount> notches_{};
     lv_obj_t* less_{nullptr};
     lv_obj_t* more_{nullptr};
 };
