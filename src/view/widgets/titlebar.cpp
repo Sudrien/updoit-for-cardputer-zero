@@ -67,8 +67,8 @@ void set_visible(lv_obj_t* obj, bool visible) {
 // right where these show. Where letters are typed none do.
 std::string arrows_for(viewmodel::BaseViewModel& vm) {
     switch (vm.current_page()) {
-        case model::AppPage::Menu:
-            return std::string(ICON_CARET_LEFT) + ICON_CARET_RIGHT;
+        // The menu's red arrows over 3 and 9 say where its pages are; Z/C stepping
+        // one option needs no sign of its own.
         case model::AppPage::Confirm:
         case model::AppPage::Result:
         case model::AppPage::Apps:
