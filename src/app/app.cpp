@@ -126,9 +126,11 @@ public:
         exit_card_->build();
         platform::set_global_key_listener(global_key_listener, this);
         platform::set_key_release_listener(key_release_listener, this);
+        platform::set_repeat_filter(repeat_filter, this);
     }
 
     ~ShortcutController() {
+        platform::set_repeat_filter(nullptr, nullptr);
         platform::clear_key_release_listener(key_release_listener, this);
         platform::clear_global_key_listener(global_key_listener, this);
     }
@@ -224,6 +226,30 @@ private:
         if (key == LV_KEY_ESC && exit_card_->release()) {
             escape();
         }
+    }
+
+    // What goes on while held: up and down, and Backspace where text is typed.
+    bool repeats(uint32_t key) const {
+        const bool typing = view_model_.current_page() == model::AppPage::Password;
+        switch (key) {
+            case LV_KEY_UP:
+            case LV_KEY_DOWN:
+                return true;
+            case LV_KEY_BACKSPACE:
+                return typing;
+            case 'f':
+            case 'F':
+            case 'x':
+            case 'X':
+                return !typing;
+            default:
+                return false;
+        }
+    }
+
+    static bool repeat_filter(uint32_t key, void* user_data) {
+        const auto* controller = static_cast<const ShortcutController*>(user_data);
+        return controller && controller->repeats(key);
     }
 
     static bool global_key_listener(uint32_t key,
