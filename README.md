@@ -133,7 +133,8 @@ removing or purging Updoit leaves it in place. Updoit's `.desktop` file is never
 because the launcher orders apps by that file's modification time. Icons are rendered from
 `assets/images/updoit-icon-skull.svg` with `scripts/render-icons.sh`.
 
-Depends on `apt`, `aria2` and `sudo`.
+Depends on `apt`, `aria2` and `sudo`, and for Chinese and Japanese on `fonts-noto-cjk` and
+`applaunch` (the launcher, for its AlibabaPuHuiTi).
 
 ## Testing without the GUI
 

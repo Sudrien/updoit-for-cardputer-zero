@@ -37,6 +37,9 @@ constexpr const char* kNotoSansCjkRegular =
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
 constexpr const char* kNotoSansCjkBold =
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc";
+// Debian's fonts-noto-cjk has Bold, not Medium (that is in -extra).
+constexpr const char* kNotoSansCjkBoldDebian =
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc";
 #endif
 
 bool path_exists(const std::filesystem::path& path) {
@@ -188,6 +191,9 @@ lv_font_t* AssetManager::load_standard_font(uint32_t size, StandardFontWeight we
     const char* path = weight == StandardFontWeight::Regular
                            ? kNotoSansCjkRegular
                            : kNotoSansCjkBold;
+    if (weight != StandardFontWeight::Regular && !path_exists(path)) {
+        path = kNotoSansCjkBoldDebian;
+    }
     if (path_exists(path)) {
         auto* font = load_font(path, size);
         if (font) {
