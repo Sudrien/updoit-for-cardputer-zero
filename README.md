@@ -14,8 +14,8 @@
 - **apt update, apt dist-upgrade -d, apt upgrade, apt dist-upgrade, apt autoremove,
   apt clean** from a keyboard-driven 320x170 UI, run as the matching `apt-get` commands.
   `-d` downloads everything now and installs nothing, so a later upgrade needs no network.
-- **Each menu row shows what it would do**: package counts, the time of the last update and
-  the size of the package cache, cached in `/var/lib/updoit-for-cardputer-zero/status`.
+- **Each option shows what it would do**, written up the column over its key: package
+  counts, the time of the last update and the size of the package cache, cached in `/var/lib/updoit-for-cardputer-zero/status`.
 - **Confirm first**: shows what will be upgraded, installed, removed or kept back, and the
   download size, before anything changes.
 - **Parallel downloads** with `aria2c` (4 files at once, 2 connections each), with overall
@@ -25,7 +25,7 @@
 - **Background check** like DietPi's `CONFIG_CHECK_APT_UPDATES`: a systemd timer counts
   pending upgrades from the local lists at boot and hourly, and the menu shows the result
   instantly.
-- **Remove store apps** (`apt remove`, menu row 7): lists installed packages that the
+- **Remove store apps** (`apt remove`, the menu's second page, `5`): lists installed packages that the
   CardputerZero app store publishes, matched by package name against the store catalog. The
   catalog is the copy the AppStore keeps in `~/.cache/cardputerzero-appstore/registry-*.json`;
   if the store has never been opened, the registry is downloaded instead (global, then the CN
@@ -39,7 +39,7 @@
   `dpkg --compare-versions`, so a catalog that lags behind never causes a downgrade (the
   AppStore offers "update" whenever the versions merely differ). Press `R` after syncing the
   AppStore to pick up a newer catalog.
-- **GitHub releases** (menu row 9, manual only): the launcher (`applaunch`) and the bundled
+- **GitHub releases** (the menu's second page, `7`, manual only): the launcher (`applaunch`) and the bundled
   CardputerZero apps (Recorder, Files, Music, the Cap modules, ...) are published as GitHub
   release assets, not in an apt repository, so `apt upgrade` never sees them; the launcher's
   Settings > Software page updates them. This row runs the same check: one GitHub API request
@@ -66,18 +66,24 @@ guard, reboot prompt, network check, auto-upgrade, pipelined download+install).
 | Page | Keys |
 | --- | --- |
 | Password | type, `Enter` unlock, `Backspace` delete |
-| Menu | `Up`/`Down` or `W`/`S` choose (the list scrolls), `1`-`8` run directly, `Enter` run |
+| Menu | `4`-`8` run the option over the key, `3`/`9` the page before and after, `Z`/`C` (or `Left`/`Right`) choose, `Enter` run |
 | Confirm | `Up`/`Down` scroll, `Enter` download + install, `Esc` back |
 | Store apps | `Up`/`Down` choose, `Space` mark, `Enter` remove marked (or the selected one), `R` reload, `Esc` back |
 | Progress | `Esc` cancel (checking and downloading only; never mid-install) |
 | Result | `Up`/`Down` scroll, `Enter`/`Esc` back to menu |
 
 The bottom row has a word over each of the keys `4` to `8` that does something on the page;
-each does what a key above does. On the menu they are the rows' own numbers.
+each does what a key above does.
+
+The menu is two pages of options, one over each of those keys: its name at the foot, in two
+lines, and its count or state written up the column above it, in the launcher badge's colours (red: `upgrade`
+has packages, yellow: only `dist-upgrade` or `autoremove` has, green: nothing to install). `3` and `9` turn the page; red
+arrows over them show where there is one.
 
 | | `4` | `5` | `6` | `7` | `8` |
 | --- | --- | --- | --- | --- | --- |
-| Menu | dist-upgrade | autoremove | clean | remove | daily check |
+| Menu, page 1 | apt update | prefetch (dist-upgrade -d) | apt upgrade | dist-upgrade | autoremove |
+| Menu, page 2 | apt clean | remove apps | daily check | GitHub releases | |
 | Confirm | | | | | start |
 | Store apps | mark | reload | | update | remove |
 | Progress | cancel | | | | |

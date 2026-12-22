@@ -37,8 +37,8 @@ Bar bar_for(viewmodel::BaseViewModel& vm) {
     switch (vm.current_page()) {
         case model::AppPage::Password:
             return {{}, "ENTER", "Unlock"};
-        case model::AppPage::Menu: // the rows' own numbers, 4 to 8 of 1 to 9
-            return {{{{"dist-up", '4'}, {"autorem", '5'}, {"clean", '6'}, {"remove", '7'}, {"daily", '8'}}}};
+        case model::AppPage::Menu: // the options name themselves, over their keys and this
+            return {};
         case model::AppPage::Confirm:
             return {{{{}, {}, {}, {}, {"start", LV_KEY_ENTER}}}};
         case model::AppPage::Progress:

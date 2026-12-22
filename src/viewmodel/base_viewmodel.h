@@ -66,10 +66,15 @@ public:
     lv_subject_t* updates_text_subject();
     static const char* menu_label(int index);
     lv_subject_t* menu_hint_subject(int index);
+    // The colour of each option's statistic, as on the launcher icon's badge.
+    enum MenuTone : int32_t { kToneMuted = 0, kToneGreen, kToneYellow, kToneRed };
+    lv_subject_t* menu_tone_subject(int index);
     // Label of the daily-refresh row, which changes with its state.
     lv_subject_t* daily_label_subject();
     void menu_move(int delta);
     void menu_select(int index = -1);
+    // Move the focus to an option without running it.
+    void menu_focus(int index);
 
     // ---- confirm page ----
     lv_subject_t* confirm_summary_subject();
@@ -162,7 +167,8 @@ private:
     reactive::StringSubject<48> progress_title_subject_;
     reactive::StringSubject<96> progress_detail_subject_;
     reactive::IntSubject progress_value_subject_;
-    reactive::StringSubject<24> menu_hint_subject_[model::kMenuItemCount];
+    reactive::StringSubject<64> menu_hint_subject_[model::kMenuItemCount]; // two lines, in any language
+    reactive::IntSubject menu_tone_subject_[model::kMenuItemCount];
     reactive::StringSubject<32> daily_label_subject_;
     bool daily_refresh_on_ = false;
     reactive::StringSubject<64> file_name_subject_[kFileSlots];

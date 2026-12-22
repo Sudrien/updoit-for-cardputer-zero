@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "base_screen.h"
 
 namespace screen {
@@ -24,6 +26,12 @@ public:
 private:
     void build_content(lv_obj_t* content) override;
     bool handle_key(uint32_t key) override;
+    void show_page();
+    static void index_cb(lv_observer_t* observer, lv_subject_t* subject);
+
+    std::array<lv_obj_t*, model::kMenuItemCount> columns_{};
+    lv_obj_t* less_{nullptr};
+    lv_obj_t* more_{nullptr};
 };
 
 class ConfirmScreen : public BaseScreen {

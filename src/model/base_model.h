@@ -18,6 +18,10 @@ enum class AppPage {
 };
 
 constexpr int kMenuItemCount = 9;
+// The menu's options come five to a page, one over each of the keys 4 to 8;
+// 3 and 9 turn the page.
+constexpr int kMenuPageSize = 5;
+constexpr int kMenuPages = (kMenuItemCount + kMenuPageSize - 1) / kMenuPageSize;
 // Opens the store-apps page (not an apt operation by itself).
 constexpr int kMenuStoreApps = 6;
 // Switch APT's daily list refresh on/off (not an apt operation).

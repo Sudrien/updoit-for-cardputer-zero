@@ -100,7 +100,11 @@ constexpr Entry kEntries[] = {
     // The words over keys 4 to 8: at most 54 px, four CJK characters. apt's own
     // (dist-up, autorem, clean) stay as they are.
     {"remove", "删除", "削除"},
-    {"daily", "每日", "毎日"},
+    // The menu's options, in two lines over their keys
+    {"pre-\nfetch", "预\n下载", "事前\nDL"},
+    {"remove\napps", "删除\n应用", "アプリ\n削除"},
+    {"daily\ncheck", "每日\n检查", "毎日\nチェック"},
+    {"GitHub\nreleases", "GitHub\n发布", "GitHub\nリリース"},
     {"start", "开始", "開始"},
     {"cancel", "取消", "中止"},
     {"menu", "菜单", "メニュー"},
@@ -130,6 +134,7 @@ constexpr Entry kEntries[] = {
     {"sudo password", "sudo 密码", "sudo パスワード"},
     {"Delete", "删除", "削除"},
     {"Run directly", "直接运行", "直接実行"},
+    {"Other page", "换页", "ページ切替"},
     {"Scroll list", "滚动列表", "リストをスクロール"},
     {"Download + install", "下载并安装", "ダウンロードしてインストール"},
     {"Cancel (not while", "取消", "キャンセル"},
@@ -170,7 +175,7 @@ constexpr Entry kEntries[] = {
 
     // GitHub releases row
     {"GitHub releases", "GitHub 发布版", "GitHub リリース"},
-    {"launcher, apps", "启动器、应用", "ランチャー・アプリ"},
+    {"launcher, apps", "启动器、应用", "ランチャー\nアプリ"},
     {"Checking releases", "正在检查发布版", "リリースを確認中"},
     {"No CardputerZero release packages installed.", "未安装 CardputerZero 发布版软件包。",
      "CardputerZero のリリースパッケージはインストールされていません。"},

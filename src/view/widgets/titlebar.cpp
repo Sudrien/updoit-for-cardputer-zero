@@ -68,6 +68,7 @@ void set_visible(lv_obj_t* obj, bool visible) {
 std::string arrows_for(viewmodel::BaseViewModel& vm) {
     switch (vm.current_page()) {
         case model::AppPage::Menu:
+            return std::string(ICON_CARET_LEFT) + ICON_CARET_RIGHT;
         case model::AppPage::Confirm:
         case model::AppPage::Result:
         case model::AppPage::Apps:

@@ -126,11 +126,11 @@ BaseViewModel::BaseViewModel()
       password_busy_subject_(false),
       menu_index_subject_(0),
       updates_text_subject_(""),
-      menu_hint_subject_{reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
-                         reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
-                         reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
-                         reactive::StringSubject<24>(""), reactive::StringSubject<24>(""),
-                         reactive::StringSubject<24>("")},
+      menu_hint_subject_{reactive::StringSubject<64>(""), reactive::StringSubject<64>(""),
+                         reactive::StringSubject<64>(""), reactive::StringSubject<64>(""),
+                         reactive::StringSubject<64>(""), reactive::StringSubject<64>(""),
+                         reactive::StringSubject<64>(""), reactive::StringSubject<64>(""),
+                         reactive::StringSubject<64>("")},
       daily_label_subject_(""),
       confirm_summary_subject_(""),
       progress_title_subject_(""),
@@ -362,6 +362,10 @@ lv_subject_t* BaseViewModel::menu_hint_subject(int index) {
     return menu_hint_subject_[index].native();
 }
 
+lv_subject_t* BaseViewModel::menu_tone_subject(int index) {
+    return menu_tone_subject_[index].native();
+}
+
 lv_subject_t* BaseViewModel::daily_label_subject() { return daily_label_subject_.native(); }
 
 void BaseViewModel::refresh_daily_row() {
@@ -426,11 +430,28 @@ void BaseViewModel::refresh_updates_text() {
                                                             : updater::format_bytes(cache.cache_bytes).c_str()));
     menu_hint_subject_[model::kMenuStoreApps].set(tr("store apps"));
     menu_hint_subject_[model::kMenuReleases].set(tr("launcher, apps"));
+
+    // As the launcher badge: red while "upgrade" has packages, yellow when only
+    // "dist-upgrade" has some, green when there is nothing to install.
+    const auto install_tone = [&](int n) -> int32_t {
+        if (!cache.valid) return kToneMuted;
+        if (n == 0) return kToneGreen;
+        return cache.upgradable > 0 ? kToneRed : kToneYellow;
+    };
+    menu_tone_subject_[1].set(install_tone(cache.full_upgradable));
+    menu_tone_subject_[2].set(install_tone(cache.upgradable));
+    menu_tone_subject_[3].set(install_tone(cache.full_upgradable));
+    menu_tone_subject_[4].set(cache.valid && cache.autoremovable > 0 ? kToneYellow : kToneMuted);
     refresh_daily_row();
 }
 
 void BaseViewModel::menu_move(int delta) {
     model_.move_menu(delta);
+    menu_index_subject_.set(model_.menu_index());
+}
+
+void BaseViewModel::menu_focus(int index) {
+    model_.set_menu_index(index);
     menu_index_subject_.set(model_.menu_index());
 }
 
