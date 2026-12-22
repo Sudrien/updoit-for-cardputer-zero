@@ -563,7 +563,7 @@ Package layout:
 | `/usr/share/APPLaunch/applications/updoit-for-cardputer-zero.desktop` | APPLaunch launcher entry. |
 | `/usr/share/APPLaunch/share/images/updoit-for-cardputer-zero*.png` | APPLaunch launcher icons/fallbacks. |
 | `/usr/lib/systemd/system/updoit-for-cardputer-zero.service` | Optional systemd service for embedded autostart. |
-| `/usr/share/doc/updoit-for-cardputer-zero/` | README and third-party asset license notes. |
+| `/usr/share/doc/updoit-for-cardputer-zero/` | README, and the licenses of the app, LVGL and the third-party assets. |
 
 Build and package:
 
