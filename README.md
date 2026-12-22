@@ -97,6 +97,8 @@ Hold `Esc` for 3 s to quit, from any page, typing or help included. Half a secon
 says so; let go before the 3 s, nothing happens. During an install the card says to wait
 instead, and it does not quit. `Fn`+`H` shows help.
 `Fn`+`U` and `Fn`+`I` make the screen dimmer and brighter, on every page.
+Print Screen saves the screen as a PNG, `~/Pictures/Screenshots/updoit_<date>_<time>.png`; the folder is
+made if it is not there.
 
 ## How it works
 
