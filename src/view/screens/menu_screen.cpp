@@ -46,7 +46,7 @@ constexpr int32_t kArrowInset = 6;
 // they are.
 constexpr std::array<const char*, model::kMenuItemCount> kColumnLabels = {
     "apt\nupdate", "pre-\nfetch", "apt\nupgrade", "dist-\nupgrade", "auto-\nremove",
-    "apt\nclean",  "remove\napps",   "daily\ncheck", "GitHub\nreleases",
+    "apt\nclean",  "store\napps",   "daily\ncheck", "GitHub\nreleases",
 };
 
 int page_of(int index) { return index / model::kMenuPageSize; }

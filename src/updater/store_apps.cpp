@@ -629,7 +629,7 @@ std::vector<std::string> store_registry_cache_files() {
     return paths;
 }
 
-StoreAppList list_store_apps(const std::atomic<bool>* cancel) {
+StoreAppList list_store_apps(const std::atomic<bool>* cancel, bool fetch) {
     StoreAppList result;
     std::map<std::string, StoreCatalogEntry> catalog;
 
@@ -641,6 +641,10 @@ StoreAppList list_store_apps(const std::atomic<bool>* cancel) {
     }
 
     // 2. Nothing cached (the store was never opened): fetch the registry.
+    if (catalog.empty() && !fetch) {
+        result.error = "no store cache";
+        return result;
+    }
     if (catalog.empty()) {
         const std::string dir = updoit_cache_dir();
         std::string last_error;

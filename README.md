@@ -25,7 +25,7 @@
 - **Background check** like DietPi's `CONFIG_CHECK_APT_UPDATES`: a systemd timer counts
   pending upgrades from the local lists at boot and hourly, and the menu shows the result
   instantly.
-- **Remove store apps** (`apt remove`, the menu's second page, `5`): lists installed packages that the
+- **Remove store apps** (`apt remove`, "store apps" on the menu's second page, `5`): lists installed packages that the
   CardputerZero app store publishes, matched by package name against the store catalog. The
   catalog is the copy the AppStore keeps in `~/.cache/cardputerzero-appstore/registry-*.json`;
   if the store has never been opened, the registry is downloaded instead (global, then the CN
@@ -38,7 +38,9 @@
   approved apps with an https download are offered, and versions are compared with
   `dpkg --compare-versions`, so a catalog that lags behind never causes a downgrade (the
   AppStore offers "update" whenever the versions merely differ). Press `R` after syncing the
-  AppStore to pick up a newer catalog.
+  AppStore to pick up a newer catalog. The menu's "store apps" column shows the number of
+  updates (yellow) or of store apps installed (green), counted from the AppStore's cache only,
+  so opening the menu never goes online.
 - **GitHub releases** (the menu's second page, `7`, manual only): the launcher (`applaunch`) and the bundled
   CardputerZero apps (Recorder, Files, Music, the Cap modules, ...) are published as GitHub
   release assets, not in an apt repository, so `apt upgrade` never sees them; the launcher's
@@ -77,13 +79,13 @@ each does what a key above does.
 
 The menu is two pages of options, one over each of those keys: its name at the foot, in two
 lines, and its count or state written up the column above it, in the launcher badge's colours (red: `upgrade`
-has packages, yellow: only `dist-upgrade` or `autoremove` has, green: nothing to install). `3` and `9` turn the page; red
+has packages, yellow: only `dist-upgrade` or `autoremove` has, or store apps have updates, green: nothing to install). `3` and `9` turn the page; red
 arrows over them show where there is one.
 
 | | `4` | `5` | `6` | `7` | `8` |
 | --- | --- | --- | --- | --- | --- |
 | Menu, page 1 | apt update | prefetch (dist-upgrade -d) | apt upgrade | dist-upgrade | autoremove |
-| Menu, page 2 | apt clean | remove apps | daily check | GitHub releases | |
+| Menu, page 2 | apt clean | store apps (update, remove) | daily check | GitHub releases | |
 | Confirm | | | | | start |
 | Store apps | mark | reload | | update | remove |
 | Progress | cancel | | | | |

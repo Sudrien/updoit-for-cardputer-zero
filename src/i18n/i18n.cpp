@@ -102,7 +102,7 @@ constexpr Entry kEntries[] = {
     {"remove", "删除", "削除"},
     // The menu's options, in two lines over their keys
     {"pre-\nfetch", "预\n下载", "事前\nDL"},
-    {"remove\napps", "删除\n应用", "アプリ\n削除"},
+    {"store\napps", "商店\n应用", "ストア\nアプリ"},
     {"daily\ncheck", "每日\n检查", "毎日\nチェック"},
     {"GitHub\nreleases", "GitHub\n发布", "GitHub\nリリース"},
     {"start", "开始", "開始"},
@@ -151,7 +151,10 @@ constexpr Entry kEntries[] = {
     {"Installing - please wait", "正在安装 - 请稍候", "インストール中 - お待ちください"},
 
     // Store apps page
-    {"store apps", "商店应用", "ストアアプリ"},
+    {"%d update", "%d 个更新", "更新 %d 件"},
+    {"%d updates", "%d 个更新", "更新 %d 件"},
+    {"%d app", "%d 个应用", "%d 個"},
+    {"%d apps", "%d 个应用", "%d 個"},
     {"Loading store list...", "正在读取商店列表...", "ストア一覧を読み込み中..."},
     {"Store list failed: %s", "商店列表读取失败：%s", "ストア一覧の取得に失敗：%s"},
     {"No store apps installed", "未安装商店应用", "ストアアプリはありません"},

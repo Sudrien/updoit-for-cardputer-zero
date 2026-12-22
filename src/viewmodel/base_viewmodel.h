@@ -130,6 +130,9 @@ private:
     void publish_job(const updater::JobSnapshot& s);
     void publish_password_mask();
     void open_apps();
+    void count_store_apps();
+    void set_store_count(const updater::StoreAppList& list);
+    void refresh_store_row();
     void finish_apps_load(const updater::StoreAppList& list);
     void begin_progress(updater::Operation op);
 
@@ -144,6 +147,12 @@ private:
 
     std::future<updater::StoreAppList> apps_future_;
     std::atomic<bool> apps_cancel_{false};
+    // The menu's store apps statistic: counted from the AppStore's cache only (no
+    // network) at start and on each return to the menu, and from every full load.
+    std::future<updater::StoreAppList> store_count_future_;
+    std::atomic<bool> store_count_cancel_{false};
+    int store_apps_ = -1;    // -1: not known
+    int store_updates_ = 0;
     std::vector<updater::StoreApp> apps_;
     std::vector<bool> apps_marked_;
     bool apps_loading_ = false;

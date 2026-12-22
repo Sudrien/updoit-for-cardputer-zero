@@ -152,6 +152,10 @@ BaseViewModel::~BaseViewModel() {
     if (auth_future_.valid()) {
         auth_future_.wait();
     }
+    store_count_cancel_ = true;
+    if (store_count_future_.valid()) {
+        store_count_future_.wait();
+    }
     apps_cancel_ = true;
     if (apps_future_.valid()) {
         apps_future_.wait();
@@ -165,6 +169,7 @@ BaseViewModel::~BaseViewModel() {
 void BaseViewModel::start() {
     privilege_.detect();
     refresh_updates_text();
+    count_store_apps();
     switch (privilege_.mode()) {
         case updater::Privilege::Mode::Unavailable:
             result_title_subject_.set(tr("No root access"));
@@ -199,6 +204,10 @@ void BaseViewModel::tick() {
     if (apps_future_.valid() &&
         apps_future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         finish_apps_load(apps_future_.get());
+    }
+    if (store_count_future_.valid() &&
+        store_count_future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        set_store_count(store_count_future_.get());
     }
 
     const auto s = job_->snapshot();
@@ -284,6 +293,7 @@ void BaseViewModel::back() {
                 open_apps(); // the list changed: load it again
                 break;
             }
+            count_store_apps();
             show_page(model::AppPage::Menu);
             break;
         case model::AppPage::Apps:
@@ -428,7 +438,7 @@ void BaseViewModel::refresh_updates_text() {
                                   ? "?"
                                   : (cache.cache_bytes == 0 ? tr("empty")
                                                             : updater::format_bytes(cache.cache_bytes).c_str()));
-    menu_hint_subject_[model::kMenuStoreApps].set(tr("store apps"));
+    refresh_store_row();
     menu_hint_subject_[model::kMenuReleases].set(tr("launcher, apps"));
 
     // As the launcher badge: red while "upgrade" has packages, yellow when only
@@ -523,6 +533,47 @@ void BaseViewModel::apps_reload() {
                               [this]() { return updater::list_store_apps(&apps_cancel_); });
 }
 
+void BaseViewModel::count_store_apps() {
+    if (store_count_future_.valid()) {
+        return; // still counting
+    }
+    store_count_cancel_ = false;
+    store_count_future_ = std::async(std::launch::async, [this]() {
+        return updater::list_store_apps(&store_count_cancel_, /*fetch=*/false);
+    });
+}
+
+void BaseViewModel::set_store_count(const updater::StoreAppList& list) {
+    if (!list.ok) {
+        return; // no cache yet: keep what is known
+    }
+    store_apps_ = static_cast<int>(list.apps.size());
+    store_updates_ = list.updates;
+    refresh_store_row();
+}
+
+// Yellow: store updates are not part of "apt upgrade", like dist-upgrade's.
+void BaseViewModel::refresh_store_row() {
+    auto& hint = menu_hint_subject_[model::kMenuStoreApps];
+    auto& tone = menu_tone_subject_[model::kMenuStoreApps];
+    if (store_apps_ < 0) {
+        hint.set("?");
+        tone.set(kToneMuted);
+    }
+    else if (store_updates_ > 0) {
+        hint.set(i18n::format(store_updates_ == 1 ? "%d update" : "%d updates", store_updates_).c_str());
+        tone.set(kToneYellow);
+    }
+    else if (store_apps_ == 0) {
+        hint.set(tr("none"));
+        tone.set(kToneMuted);
+    }
+    else {
+        hint.set(i18n::format(store_apps_ == 1 ? "%d app" : "%d apps", store_apps_).c_str());
+        tone.set(kToneGreen);
+    }
+}
+
 void BaseViewModel::finish_apps_load(const updater::StoreAppList& list) {
     apps_loading_ = false;
     if (apps_cancel_) {
@@ -533,6 +584,7 @@ void BaseViewModel::finish_apps_load(const updater::StoreAppList& list) {
             utf8_head(i18n::format("Store list failed: %s", list.error.c_str()), 90).c_str());
     }
     else {
+        set_store_count(list);
         apps_ = list.apps;
         apps_marked_.assign(apps_.size(), false);
         const bool online = list.source.rfind("https://", 0) == 0;
