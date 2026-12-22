@@ -80,9 +80,9 @@ extern const char* const kDpkgQueryFormat;
 // The AppStore's registry cache files (registry-*.json), newest first.
 std::vector<std::string> store_registry_cache_files();
 
-// Cached catalog first, then the network; fills in available updates (needs dpkg).
-// Blocks; run it off the UI thread.
-StoreAppList list_store_apps(const std::atomic<bool>* cancel);
+// Cached catalog first, then the network (unless fetch is false); fills in available
+// updates (needs dpkg). Blocks; run it off the UI thread.
+StoreAppList list_store_apps(const std::atomic<bool>* cancel, bool fetch = true);
 
 // ---- CardputerZero packages published as GitHub release assets ------------------------
 // The launcher's Settings > Software page updates these outside apt, so `apt upgrade`
